@@ -1,5 +1,37 @@
 import 'spot_signal.dart';
 
+class CandlePoint {
+  final String time;
+  final double open;
+  final double high;
+  final double low;
+  final double close;
+  final double? ema20;
+  final double? ema50;
+
+  CandlePoint({
+    required this.time,
+    required this.open,
+    required this.high,
+    required this.low,
+    required this.close,
+    this.ema20,
+    this.ema50,
+  });
+
+  factory CandlePoint.fromJson(Map<String, dynamic> json) {
+    return CandlePoint(
+      time: json['time'] as String,
+      open: (json['open'] as num).toDouble(),
+      high: (json['high'] as num).toDouble(),
+      low: (json['low'] as num).toDouble(),
+      close: (json['close'] as num).toDouble(),
+      ema20: (json['ema_20'] as num?)?.toDouble(),
+      ema50: (json['ema_50'] as num?)?.toDouble(),
+    );
+  }
+}
+
 class CoinBacktestSummary {
   final int totalTrades;
   final int wins;
@@ -41,13 +73,14 @@ class CoinInspectionReport {
   final double volumeRatio;
   final double? aiConfidencePct;
   final double optimalThresholdPct;
-  final String verdictCode; // VALID | WATCH | REJECTED
+  final String verdictCode;
   final String verdictTitle;
   final String verdictSummary;
   final bool isValidEntry;
   final List<String> passedChecks;
   final List<String> failedChecks;
   final CoinBacktestSummary backtest;
+  final List<CandlePoint> candles;
 
   CoinInspectionReport({
     required this.symbol,
@@ -71,6 +104,7 @@ class CoinInspectionReport {
     required this.passedChecks,
     required this.failedChecks,
     required this.backtest,
+    required this.candles,
   });
 
   factory CoinInspectionReport.fromJson(Map<String, dynamic> json) {
@@ -98,6 +132,9 @@ class CoinInspectionReport {
       backtest: CoinBacktestSummary.fromJson(
         (json['backtest'] as Map<String, dynamic>?) ?? const {},
       ),
+      candles: ((json['candles'] as List<dynamic>?) ?? const [])
+          .map((e) => CandlePoint.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 
