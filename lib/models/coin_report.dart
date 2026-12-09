@@ -8,6 +8,8 @@ class CandlePoint {
   final double close;
   final double? ema20;
   final double? ema50;
+  final double? aiProb;
+  final String? signal; // BUY | SELL | SELL_TP | SELL_SL
 
   CandlePoint({
     required this.time,
@@ -17,6 +19,8 @@ class CandlePoint {
     required this.close,
     this.ema20,
     this.ema50,
+    this.aiProb,
+    this.signal,
   });
 
   factory CandlePoint.fromJson(Map<String, dynamic> json) {
@@ -28,6 +32,8 @@ class CandlePoint {
       close: (json['close'] as num).toDouble(),
       ema20: (json['ema_20'] as num?)?.toDouble(),
       ema50: (json['ema_50'] as num?)?.toDouble(),
+      aiProb: (json['ai_prob'] as num?)?.toDouble(),
+      signal: json['signal'] as String?,
     );
   }
 }

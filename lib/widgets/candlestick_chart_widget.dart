@@ -37,6 +37,11 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
         ? widget.candles[_hoveredIndex!]
         : widget.candles.last;
 
+    final buyCount = widget.candles.where((c) => c.signal == 'BUY').length;
+    final sellCount = widget.candles
+        .where((c) => c.signal != null && c.signal!.startsWith('SELL'))
+        .length;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -48,12 +53,12 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
-            spacing: 16,
+            spacing: 14,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text(
-                'الشارت الفني (آخر 90 شمعة)',
+                'الشارت الفني وإشارات AI (آخر 90 شمعة)',
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
@@ -61,18 +66,18 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                 ),
               ),
               Text(
-                'الوقت: ${hovered.time}  |  O: ${hovered.open}  H: ${hovered.high}  L: ${hovered.low}  C: ${hovered.close}',
+                'الوقت: ${hovered.time} | O: ${hovered.open} H: ${hovered.high} L: ${hovered.low} C: ${hovered.close}${hovered.aiProb != null ? ' | AI: ${hovered.aiProb!.toStringAsFixed(1)}%' : ''}',
                 style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
+              _markerLegend(const Color(0xFF00E676), '▲ BUY ($buyCount)'),
+              _markerLegend(Colors.orangeAccent, '▼ SELL / TP ($sellCount)'),
               _legendDot(const Color(0xFF29B6F6), 'EMA 20'),
               _legendDot(const Color(0xFFFFA726), 'EMA 50'),
-              _legendDot(const Color(0xFF00E676), 'TP1 / TP2'),
-              _legendDot(Colors.redAccent, 'SL'),
             ],
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 280,
+            height: 310,
             width: double.infinity,
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -105,6 +110,21 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _markerLegend(Color color, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -149,9 +169,11 @@ class _CandlestickPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const rightAxisWidth = 72.0;
     const bottomAxisHeight = 20.0;
+    const topMargin = 22.0;
+    const bottomMargin = 22.0;
     final chartWidth = size.width - rightAxisWidth;
-    final chartHeight = size.height - bottomAxisHeight;
-    if (chartWidth <= 0 || chartHeight <= 0) return;
+    final drawableHeight = size.height - bottomAxisHeight - topMargin - bottomMargin;
+    if (chartWidth <= 0 || drawableHeight <= 0) return;
 
     double minPrice = stopLoss;
     double maxPrice = takeProfit1;
@@ -169,13 +191,13 @@ class _CandlestickPainter extends CustomPainter {
       }
     }
 
-    final padding = (maxPrice - minPrice) * 0.06;
+    final padding = (maxPrice - minPrice) * 0.05;
     minPrice -= padding;
     maxPrice += padding;
     final priceRange = math.max(maxPrice - minPrice, 1e-9);
 
     double priceToY(double price) {
-      return chartHeight - ((price - minPrice) / priceRange) * chartHeight;
+      return topMargin + drawableHeight - ((price - minPrice) / priceRange) * drawableHeight;
     }
 
     final gridPaint = Paint()
@@ -184,7 +206,7 @@ class _CandlestickPainter extends CustomPainter {
 
     const gridRows = 5;
     for (int i = 0; i <= gridRows; i++) {
-      final y = (chartHeight / gridRows) * i;
+      final y = topMargin + (drawableHeight / gridRows) * i;
       canvas.drawLine(Offset(0, y), Offset(chartWidth, y), gridPaint);
       final priceVal = maxPrice - (priceRange / gridRows) * i;
       _drawText(
@@ -260,7 +282,7 @@ class _CandlestickPainter extends CustomPainter {
         _drawText(
           canvas,
           c.time,
-          Offset(math.max(0, centerX - 24), chartHeight + 4),
+          Offset(math.max(0, centerX - 24), size.height - bottomAxisHeight + 4),
           Colors.white38,
           9.5,
         );
@@ -286,16 +308,85 @@ class _CandlestickPainter extends CustomPainter {
       );
     }
 
+    // رسم علامات الشراء (BUY) والبيع (SELL) المتوافقة مع AI فوق/تحت الشموع
+    for (int i = 0; i < candles.length; i++) {
+      final c = candles[i];
+      if (c.signal == null) continue;
+      final centerX = (i + 0.5) * step;
+
+      if (c.signal == 'BUY') {
+        final lowY = priceToY(c.low);
+        _drawBuyMarker(canvas, centerX, lowY + 4, c.aiProb);
+      } else if (c.signal!.startsWith('SELL')) {
+        final highY = priceToY(c.high);
+        _drawSellMarker(canvas, centerX, highY - 4, c.signal!);
+      }
+    }
+
     if (hoveredIndex != null && hoveredIndex! >= 0 && hoveredIndex! < candles.length) {
       final hx = (hoveredIndex! + 0.5) * step;
       canvas.drawLine(
-        Offset(hx, 0),
-        Offset(hx, chartHeight),
+        Offset(hx, topMargin),
+        Offset(hx, size.height - bottomAxisHeight),
         Paint()
           ..color = Colors.white24
           ..strokeWidth = 1,
       );
     }
+  }
+
+  void _drawBuyMarker(Canvas canvas, double x, double topY, double? aiProb) {
+    const color = Color(0xFF00E676);
+    final triangle = Path()
+      ..moveTo(x, topY)
+      ..lineTo(x - 5.5, topY + 8)
+      ..lineTo(x + 5.5, topY + 8)
+      ..close();
+    canvas.drawPath(triangle, Paint()..color = color);
+
+    final label = aiProb != null ? 'BUY ${aiProb.toStringAsFixed(0)}%' : 'BUY';
+    _drawBadge(canvas, label, Offset(x, topY + 10), color, Colors.black);
+  }
+
+  void _drawSellMarker(Canvas canvas, double x, double bottomY, String signalType) {
+    final isStopLoss = signalType == 'SELL_SL';
+    final color = isStopLoss ? Colors.redAccent : Colors.orangeAccent;
+    final label = signalType == 'SELL_TP'
+        ? 'TP'
+        : isStopLoss
+            ? 'SL'
+            : 'SELL';
+
+    final triangle = Path()
+      ..moveTo(x, bottomY)
+      ..lineTo(x - 5.5, bottomY - 8)
+      ..lineTo(x + 5.5, bottomY - 8)
+      ..close();
+    canvas.drawPath(triangle, Paint()..color = color);
+
+    _drawBadge(canvas, label, Offset(x, bottomY - 23), color, Colors.black);
+  }
+
+  void _drawBadge(Canvas canvas, String text, Offset centerTop, Color bg, Color fg) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(color: fg, fontSize: 9.0, fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final rect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        centerTop.dx - (tp.width / 2) - 4,
+        centerTop.dy,
+        tp.width + 8,
+        tp.height + 2,
+      ),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(rect, Paint()..color = bg);
+    tp.paint(canvas, Offset(centerTop.dx - (tp.width / 2), centerTop.dy + 1));
   }
 
   void _drawLevelLine(Canvas canvas, double width, double y, Color color, String tag) {

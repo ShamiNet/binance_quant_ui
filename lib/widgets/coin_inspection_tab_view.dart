@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../models/coin_report.dart';
 import '../models/spot_signal.dart';
