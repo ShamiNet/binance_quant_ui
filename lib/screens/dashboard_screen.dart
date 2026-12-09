@@ -1,0 +1,641 @@
+import 'package:flutter/material.dart';
+import '../models/spot_signal.dart';
+import '../services/quant_api_service.dart';
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  final QuantApiService _api = QuantApiService();
+
+  bool _isServerOnline = false;
+  double? _testnetBalance;
+  bool _isLoadingBalance = false;
+  bool _isScanning = false;
+  bool _aiModelLoaded = false;
+
+  String _selectedTimeframe = '1h';
+  int _topCoins = 35;
+  double _minAiConfidence = 45.0;
+  bool _notifyTelegram = true;
+
+  List<SpotSignal> _liveSignals = [];
+  List<SpotSignal> _historySignals = [];
+  String? _statusMessage;
+
+  final List<String> _timeframes = ['15m', '1h', '4h', '1d'];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshDashboard();
+  }
+
+  Future<void> _refreshDashboard() async {
+    final online = await _api.checkHealth();
+    if (!mounted) return;
+    setState(() => _isServerOnline = online);
+
+    if (online) {
+      await Future.wait([
+        _loadBalance(),
+        _loadHistory(),
+      ]);
+    }
+  }
+
+  Future<void> _loadBalance() async {
+    setState(() => _isLoadingBalance = true);
+    try {
+      final bal = await _api.getTestnetBalance();
+      if (!mounted) return;
+      setState(() => _testnetBalance = bal);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMessage = 'تنبيه الرصيد: $e');
+    } finally {
+      if (mounted) setState(() => _isLoadingBalance = false);
+    }
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final history = await _api.getSignalsHistory(limit: 25);
+      if (!mounted) return;
+      setState(() => _historySignals = history);
+    } catch (_) {}
+  }
+
+  Future<void> _triggerScan() async {
+    setState(() {
+      _isScanning = true;
+      _statusMessage = null;
+    });
+
+    try {
+      final result = await _api.runMarketScan(
+        timeframe: _selectedTimeframe,
+        topN: _topCoins,
+        minAiConfidence: _minAiConfidence,
+        notifyTelegram: _notifyTelegram,
+      );
+
+      if (!mounted) return;
+      final signals = result['signals'] as List<SpotSignal>;
+      setState(() {
+        _aiModelLoaded = result['ai_model_loaded'] as bool;
+        _liveSignals = signals;
+        _statusMessage = signals.isEmpty
+            ? 'اكتمل الفحص على فريم $_selectedTimeframe: لا توجد عملات تطابق جميع الشروط حالياً.'
+            : 'تم العثور على ${signals.length} فرصة شراء فوري على فريم $_selectedTimeframe.';
+      });
+      await _loadHistory();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _statusMessage = 'خطأ أثناء الفحص: $e');
+    } finally {
+      if (mounted) setState(() => _isScanning = false);
+    }
+  }
+
+  Future<void> _showBuyConfirmationDialog(SpotSignal signal) async {
+    final amountController = TextEditingController(text: '55');
+    bool isExecuting = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                backgroundColor: const Color(0xFF1A2232),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: Color(0xFF2E3B52)),
+                ),
+                title: Row(
+                  children: [
+                    const Icon(Icons.verified_user, color: Color(0xFF00C853)),
+                    const SizedBox(width: 8),
+                    Text(
+                      'تأكيد شراء فوري (${signal.symbol})',
+                      style: const TextStyle(color: Colors.white, fontSize: 18),
+                    ),
+                  ],
+                ),
+                content: SizedBox(
+                  width: 420,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'التنفيذ مقيد بحساب التجربة الفوري (Spot Testnet Only) دون أي رافعة مالية.',
+                        style: TextStyle(color: Colors.amberAccent, fontSize: 13),
+                      ),
+                      const SizedBox(height: 14),
+                      _dialogInfoRow('سعر الدخول المرجعي:', '${signal.entryPrice} USDT'),
+                      _dialogInfoRow(
+                        'وقف الخسارة (SL):',
+                        '${signal.stopLoss.toStringAsFixed(4)} (-${signal.riskPct.toStringAsFixed(2)}%)',
+                      ),
+                      _dialogInfoRow(
+                        'الهدف الأول (TP1):',
+                        '${signal.takeProfit1.toStringAsFixed(4)} (+${signal.rewardPct.toStringAsFixed(2)}%)',
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          labelText: 'مبلغ الشراء (USDT التجريبي)',
+                          labelStyle: const TextStyle(color: Colors.white70),
+                          filled: true,
+                          fillColor: const Color(0xFF111722),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: isExecuting ? null : () => Navigator.of(ctx).pop(),
+                    child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF00C853),
+                      foregroundColor: Colors.black,
+                    ),
+                    onPressed: isExecuting
+                        ? null
+                        : () async {
+                            final amount = double.tryParse(amountController.text.trim());
+                            if (amount == null || amount <= 10) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('يرجى إدخال مبلغ أكبر من 10 USDT'),
+                                ),
+                              );
+                              return;
+                            }
+
+                            setDialogState(() => isExecuting = true);
+                            try {
+                              final res = await _api.executeTestnetBuy(
+                                symbol: signal.symbol,
+                                usdtAmount: amount,
+                              );
+                              if (!mounted) return;
+                              Navigator.of(ctx).pop();
+                              await _loadBalance();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: const Color(0xFF00C853),
+                                  content: Text(
+                                    'تم الشراء بنجاح! رقم الأمر: ${res['order_id']} | الكمية: ${res['filled_qty']}',
+                                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              setDialogState(() => isExecuting = false);
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: Colors.redAccent,
+                                  content: Text('فشل التنفيذ: $e'),
+                                ),
+                              );
+                            }
+                          },
+                    icon: isExecuting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                          )
+                        : const Icon(Icons.check_circle),
+                    label: Text(isExecuting ? 'جاري التنفيذ...' : 'تأكيد الشراء الآن'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _dialogInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.white70)),
+          Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0E131D),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF151C2B),
+            elevation: 0,
+            title: const Row(
+              children: [
+                Icon(Icons.auto_graph, color: Color(0xFFF0B90B)),
+                SizedBox(width: 10),
+                Text(
+                  'منصة التحليل الكمي والذكاء الاصطناعي (Spot Only)',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            actions: [
+              _buildServerBadge(),
+              const SizedBox(width: 12),
+              _buildBalanceBadge(),
+              const SizedBox(width: 12),
+              IconButton(
+                tooltip: 'تحديث الاتصال والرصيد',
+                onPressed: _refreshDashboard,
+                icon: const Icon(Icons.refresh, color: Colors.white70),
+              ),
+              const SizedBox(width: 12),
+            ],
+            bottom: const TabBar(
+              indicatorColor: Color(0xFFF0B90B),
+              labelColor: Color(0xFFF0B90B),
+              unselectedLabelColor: Colors.white60,
+              tabs: [
+                Tab(icon: Icon(Icons.radar), text: 'الماسح الفوري المباشر'),
+                Tab(icon: Icon(Icons.history), text: 'سجل الإشارات المحفوظة'),
+              ],
+            ),
+          ),
+          body: Column(
+            children: [
+              _buildControlBar(),
+              if (_statusMessage != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A2232),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF2D3A52)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, color: Color(0xFFF0B90B), size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(_statusMessage!, style: const TextStyle(color: Colors.white)),
+                      ),
+                      if (_aiModelLoaded)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.teal.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'نموذج AI نشط',
+                            style: TextStyle(color: Colors.tealAccent, fontSize: 12),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _buildSignalsList(_liveSignals, emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.'),
+                    _buildSignalsList(_historySignals, emptyText: 'لا توجد إشارات محفوظة في قاعدة البيانات بعد.'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildServerBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: _isServerOnline
+            ? Colors.green.withValues(alpha: 0.15)
+            : Colors.red.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.circle,
+            size: 10,
+            color: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            _isServerOnline ? 'الخادم متصل (8555)' : 'الخادم غير متصل',
+            style: TextStyle(
+              color: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBalanceBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F293D),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF0B90B).withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.account_balance_wallet, size: 16, color: Color(0xFFF0B90B)),
+          const SizedBox(width: 6),
+          Text(
+            _isLoadingBalance
+                ? 'جاري القراءة...'
+                : _testnetBalance != null
+                    ? 'Testnet: ${_testnetBalance!.toStringAsFixed(2)} USDT'
+                    : 'Testnet: --',
+            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildControlBar() {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF151C2B),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF253047)),
+      ),
+      child: Wrap(
+        spacing: 20,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('الفريم الزمني:', style: TextStyle(color: Colors.white70)),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: _selectedTimeframe,
+                dropdownColor: const Color(0xFF1A2232),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                items: _timeframes
+                    .map((tf) => DropdownMenuItem(value: tf, child: Text(tf)))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _selectedTimeframe = val);
+                },
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('أعلى العملات سيولة:', style: TextStyle(color: Colors.white70)),
+              const SizedBox(width: 8),
+              DropdownButton<int>(
+                value: _topCoins,
+                dropdownColor: const Color(0xFF1A2232),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                items: [15, 25, 35, 50]
+                    .map((n) => DropdownMenuItem(value: n, child: Text('$n عملة')))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) setState(() => _topCoins = val);
+                },
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'الحد الأدنى لثقة AI: ${_minAiConfidence.toInt()}%',
+                style: const TextStyle(color: Colors.white70),
+              ),
+              SizedBox(
+                width: 140,
+                child: Slider(
+                  value: _minAiConfidence,
+                  min: 30,
+                  max: 80,
+                  divisions: 10,
+                  activeColor: const Color(0xFFF0B90B),
+                  onChanged: (val) => setState(() => _minAiConfidence = val),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: _notifyTelegram,
+                activeColor: const Color(0xFFF0B90B),
+                onChanged: (val) => setState(() => _notifyTelegram = val ?? true),
+              ),
+              const Text('إرسال لتيليجرام', style: TextStyle(color: Colors.white70)),
+            ],
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFF0B90B),
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: (_isScanning || !_isServerOnline) ? null : _triggerScan,
+            icon: _isScanning
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                  )
+                : const Icon(Icons.search),
+            label: Text(
+              _isScanning ? 'جاري فحص السوق...' : 'بدء فحص السوق',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSignalsList(List<SpotSignal> signals, {required String emptyText}) {
+    if (signals.isEmpty) {
+      return Center(
+        child: Text(
+          emptyText,
+          style: const TextStyle(color: Colors.white54, fontSize: 16),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: signals.length,
+      itemBuilder: (context, index) {
+        final sig = signals[index];
+        return Card(
+          color: const Color(0xFF151C2B),
+          margin: const EdgeInsets.only(bottom: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Color(0xFF28344B)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF00C853).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${sig.symbol}  •  ${sig.timeframe}',
+                        style: const TextStyle(
+                          color: Color(0xFF00E676),
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    if (sig.aiConfidencePct != null)
+                      Chip(
+                        backgroundColor: const Color(0xFF1F2B42),
+                        label: Text(
+                          'ثقة AI: ${sig.aiConfidencePct!.toStringAsFixed(1)}%',
+                          style: const TextStyle(color: Colors.cyanAccent, fontSize: 12),
+                        ),
+                      ),
+                    const Spacer(),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00C853),
+                        foregroundColor: Colors.black,
+                      ),
+                      onPressed: () => _showBuyConfirmationDialog(sig),
+                      icon: const Icon(Icons.shopping_cart_checkout, size: 18),
+                      label: const Text(
+                        'شراء فوري (Testnet)',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 24,
+                  runSpacing: 8,
+                  children: [
+                    _metricItem('سعر الدخول', '${sig.entryPrice} USDT', Colors.white),
+                    _metricItem(
+                      'وقف الخسارة (SL)',
+                      '${sig.stopLoss.toStringAsFixed(4)} (-${sig.riskPct.toStringAsFixed(2)}%)',
+                      Colors.redAccent,
+                    ),
+                    _metricItem(
+                      'الهدف الأول (TP1)',
+                      '${sig.takeProfit1.toStringAsFixed(4)} (+${sig.rewardPct.toStringAsFixed(2)}%)',
+                      Colors.greenAccent,
+                    ),
+                    _metricItem(
+                      'الهدف الثاني (TP2)',
+                      sig.takeProfit2.toStringAsFixed(4),
+                      Colors.tealAccent,
+                    ),
+                    _metricItem('RSI (14)', sig.rsi14.toStringAsFixed(1), Colors.amberAccent),
+                    _metricItem('السيولة', '${sig.volumeRatio.toStringAsFixed(2)}x', Colors.lightBlueAccent),
+                  ],
+                ),
+                if (sig.reasons.isNotEmpty) ...[
+                  const Divider(color: Color(0xFF28344B), height: 22),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: sig.reasons
+                        .map(
+                          (r) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF101622),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text('• $r', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _metricItem(String label, String value, Color valueColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+        const SizedBox(height: 3),
+        Text(value, style: TextStyle(color: valueColor, fontWeight: FontWeight.bold, fontSize: 14)),
+      ],
+    );
+  }
+}

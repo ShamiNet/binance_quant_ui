@@ -1,0 +1,97 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/spot_signal.dart';
+
+typedef JsonMap = Map<String, dynamic>;
+
+class QuantApiService {
+  static const String baseUrl = 'http://127.0.0.1:8555';
+
+  Future<bool> checkHealth() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$baseUrl/health'))
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<double> getTestnetBalance() async {
+    final response = await http.get(Uri.parse('$baseUrl/testnet/balance'));
+    if (response.statusCode != 200) {
+      throw Exception('فشل قراءة رصيد Testnet: ${response.body}');
+    }
+    final data = jsonDecode(response.body) as JsonMap;
+    return (data['usdt_available'] as num).toDouble();
+  }
+
+  Future<List<SpotSignal>> getSignalsHistory({int limit = 25}) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/signals/history?limit=$limit'),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('فشل جلب سجل الإشارات');
+    }
+    final data = jsonDecode(response.body) as JsonMap;
+    final list = data['signals'] as List<dynamic>;
+    return list
+        .map((item) => SpotSignal.fromJson(item as JsonMap))
+        .toList();
+  }
+
+  Future<JsonMap> runMarketScan({
+    required String timeframe,
+    int topN = 35,
+    double minAiConfidence = 45.0,
+    bool notifyTelegram = true,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/scanner/run'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'timeframe': timeframe,
+        'top_n': topN,
+        'min_ai_confidence': minAiConfidence,
+        'notify_telegram': notifyTelegram,
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('فشل تشغيل الماسح: ${response.body}');
+    }
+
+    final data = jsonDecode(response.body) as JsonMap;
+    final rawSignals = data['signals'] as List<dynamic>;
+    final signals = rawSignals
+        .map((item) => SpotSignal.fromJson(item as JsonMap))
+        .toList();
+
+    return {
+      'ai_model_loaded': data['ai_model_loaded'] as bool? ?? false,
+      'signals': signals,
+    };
+  }
+
+  Future<JsonMap> executeTestnetBuy({
+    required String symbol,
+    required double usdtAmount,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/testnet/execute-buy'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'symbol': symbol,
+        'usdt_amount': usdtAmount,
+        'confirmed': true,
+      }),
+    );
+
+    final data = jsonDecode(response.body) as JsonMap;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'فشل تنفيذ أمر الشراء');
+    }
+    return data;
+  }
+}
