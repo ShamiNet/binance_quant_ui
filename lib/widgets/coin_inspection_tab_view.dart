@@ -5,20 +5,30 @@ import 'candlestick_chart_widget.dart';
 
 class CoinInspectionTabView extends StatelessWidget {
   final TextEditingController symbolController;
+  final String selectedTimeframe;
+  final bool isAutoRefresh;
+  final DateTime? lastUpdatedAt;
   final bool isInspecting;
   final bool isServerOnline;
   final CoinInspectionReport? report;
   final String? errorMessage;
+  final ValueChanged<String> onTimeframeChanged;
+  final ValueChanged<bool> onAutoRefreshChanged;
   final void Function([String? customSymbol]) onInspectPressed;
   final void Function(SpotSignal signal) onBuyPressed;
 
   const CoinInspectionTabView({
     super.key,
     required this.symbolController,
+    required this.selectedTimeframe,
+    required this.isAutoRefresh,
+    required this.lastUpdatedAt,
     required this.isInspecting,
     required this.isServerOnline,
     required this.report,
     required this.errorMessage,
+    required this.onTimeframeChanged,
+    required this.onAutoRefreshChanged,
     required this.onInspectPressed,
     required this.onBuyPressed,
   });
@@ -26,6 +36,12 @@ class CoinInspectionTabView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quickCoins = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'XRP/USDT', 'DOGE/USDT'];
+    final chartTimeframes = ['1s', '5s', '15s', '30s', '1m', '5m', '15m', '1h', '4h', '1d'];
+    final refreshIntervalSec = selectedTimeframe.endsWith('s') ? 2 : 5;
+
+    final timeLabel = lastUpdatedAt != null
+        ? '${lastUpdatedAt!.hour.toString().padLeft(2, '0')}:${lastUpdatedAt!.minute.toString().padLeft(2, '0')}:${lastUpdatedAt!.second.toString().padLeft(2, '0')}'
+        : '--:--:--';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -42,9 +58,59 @@ class CoinInspectionTabView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'اختبار عملة وإصدار تقرير صلاحية الدخول (فني + ذكاء اصطناعي + اختبار تاريخي)',
-                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'اختبار عملة وإصدار تقرير صلاحية الدخول (فني + AI + شارت لحظي)',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isAutoRefresh
+                            ? const Color(0xFF00C853).withValues(alpha: 0.15)
+                            : const Color(0xFF101622),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isAutoRefresh ? const Color(0xFF00E676) : const Color(0xFF2E3B52),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: 9,
+                            color: isAutoRefresh ? const Color(0xFF00E676) : Colors.white38,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            isAutoRefresh ? 'تحديث لحظي (${refreshIntervalSec}s) • $timeLabel' : 'تحديث يدوي',
+                            style: TextStyle(
+                              color: isAutoRefresh ? const Color(0xFF00E676) : Colors.white60,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          SizedBox(
+                            height: 24,
+                            child: Switch(
+                              value: isAutoRefresh,
+                              activeThumbColor: const Color(0xFF00E676),
+                              onChanged: isServerOnline ? onAutoRefreshChanged : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -53,13 +119,13 @@ class CoinInspectionTabView extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     SizedBox(
-                      width: 260,
+                      width: 230,
                       child: TextField(
                         controller: symbolController,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         onSubmitted: (_) => onInspectPressed(),
                         decoration: InputDecoration(
-                          hintText: 'اكتب رمز العملة (مثال: SOL أو ETH/USDT)',
+                          hintText: 'رمز العملة (SOL أو ETH/USDT)',
                           hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
                           filled: true,
                           fillColor: const Color(0xFF101622),
@@ -74,7 +140,7 @@ class CoinInspectionTabView extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.cyanAccent,
                         foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: (isInspecting || !isServerOnline) ? null : () => onInspectPressed(),
@@ -86,12 +152,60 @@ class CoinInspectionTabView extends StatelessWidget {
                             )
                           : const Icon(Icons.analytics_outlined),
                       label: Text(
-                        isInspecting ? 'جاري الفحص والتحليل...' : 'فحص العملة وإصدار التقرير',
+                        isInspecting ? 'جاري التحليل...' : 'فحص وتحديث الآن',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
+                    // شريط الفريمات المتعددة بنمط باينانس
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF101622),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF28344B)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              'الفريم:',
+                              style: TextStyle(color: Colors.white54, fontSize: 12),
+                            ),
+                          ),
+                          ...chartTimeframes.map((tf) {
+                            final isSelected = selectedTimeframe == tf;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: isServerOnline ? () => onTimeframeChanged(tf) : null,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? const Color(0xFFF0B90B)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    tf,
+                                    style: TextStyle(
+                                      color: isSelected ? Colors.black : Colors.white70,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
                     Wrap(
-                      spacing: 8,
+                      spacing: 6,
                       children: quickCoins
                           .map(
                             (sym) => ActionChip(

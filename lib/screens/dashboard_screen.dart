@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/coin_report.dart';
 import '../models/portfolio_holding.dart';
@@ -39,22 +40,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
   TradeLedgerSummary? _tradeLedger;
   String? _statusMessage;
 
-  final List<String> _timeframes = ['15m', '1h', '4h', '1d'];
+  final List<String> _timeframes = ['1s', '5s', '15s', '30s', '1m', '5m', '15m', '1h', '4h', '1d'];
 
   final TextEditingController _inspectSymbolController =
       TextEditingController(text: 'SOL/USDT');
   bool _isInspectingCoin = false;
+  bool _isAutoRefreshCoin = true;
+  Timer? _liveChartTimer;
+  DateTime? _lastCoinUpdateAt;
   CoinInspectionReport? _coinReport;
   String? _inspectError;
 
   @override
   void initState() {
     super.initState();
-    _refreshDashboard();
+    _initAndStartLiveFeed();
+  }
+
+  Future<void> _initAndStartLiveFeed() async {
+    await _refreshDashboard();
+    if (_isServerOnline) {
+      await _runCoinInspection();
+      _startLiveChartTimer();
+    }
+  }
+
+  void _startLiveChartTimer() {
+    _liveChartTimer?.cancel();
+    if (!_isAutoRefreshCoin) return;
+    final intervalSec = _selectedTimeframe.endsWith('s') ? 2 : 5;
+    _liveChartTimer = Timer.periodic(Duration(seconds: intervalSec), (_) {
+      if (!mounted || !_isServerOnline || !_isAutoRefreshCoin || _isInspectingCoin) {
+        return;
+      }
+      _runCoinInspection(null, true);
+    });
   }
 
   @override
   void dispose() {
+    _liveChartTimer?.cancel();
     _inspectSymbolController.dispose();
     super.dispose();
   }
@@ -161,17 +186,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _runCoinInspection([String? customSymbol]) async {
+  Future<void> _runCoinInspection([String? customSymbol, bool silent = false]) async {
     final target = (customSymbol ?? _inspectSymbolController.text).trim();
     if (target.isEmpty) return;
     if (customSymbol != null) {
       _inspectSymbolController.text = customSymbol;
     }
 
-    setState(() {
+    if (!silent) {
+      setState(() {
+        _isInspectingCoin = true;
+        _inspectError = null;
+      });
+    } else {
       _isInspectingCoin = true;
-      _inspectError = null;
-    });
+    }
 
     try {
       final report = await _api.inspectCoin(
@@ -180,14 +209,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
         minAiConfidence: _useAutoThreshold ? null : _minAiConfidence,
       );
       if (!mounted) return;
-      setState(() => _coinReport = report);
+      setState(() {
+        _coinReport = report;
+        _inspectError = null;
+        _lastCoinUpdateAt = DateTime.now();
+      });
     } catch (e) {
       if (!mounted) return;
-      setState(
-        () => _inspectError = e.toString().replaceFirst('Exception: ', ''),
-      );
+      if (!silent) {
+        setState(
+          () => _inspectError = e.toString().replaceFirst('Exception: ', ''),
+        );
+      }
     } finally {
-      if (mounted) setState(() => _isInspectingCoin = false);
+      if (mounted) {
+        setState(() => _isInspectingCoin = false);
+      }
+    }
+  }
+
+  Future<void> _onChartTimeframeChanged(String newTimeframe) async {
+    if (_selectedTimeframe == newTimeframe) return;
+    setState(() => _selectedTimeframe = newTimeframe);
+    _startLiveChartTimer();
+    if (_useAutoThreshold && _isServerOnline) {
+      await _syncOptimalThreshold(newTimeframe);
+    }
+    await _runCoinInspection();
+  }
+
+  void _onAutoRefreshChanged(bool enabled) {
+    setState(() => _isAutoRefreshCoin = enabled);
+    if (enabled) {
+      _runCoinInspection(null, true);
+      _startLiveChartTimer();
+    } else {
+      _liveChartTimer?.cancel();
     }
   }
 
@@ -283,11 +340,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     CoinInspectionTabView(
                       symbolController: _inspectSymbolController,
+                      selectedTimeframe: _selectedTimeframe,
+                      isAutoRefresh: _isAutoRefreshCoin,
+                      lastUpdatedAt: _lastCoinUpdateAt,
                       isInspecting: _isInspectingCoin,
                       isServerOnline: _isServerOnline,
                       report: _coinReport,
                       errorMessage: _inspectError,
-                      onInspectPressed: _runCoinInspection,
+                      onTimeframeChanged: _onChartTimeframeChanged,
+                      onAutoRefreshChanged: _onAutoRefreshChanged,
+                      onInspectPressed: ([sym]) => _runCoinInspection(sym),
                       onBuyPressed: (sig) => showBuyConfirmationDialog(
                         context: context,
                         api: _api,
@@ -427,10 +489,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     .toList(),
                 onChanged: (val) async {
                   if (val != null) {
-                    setState(() => _selectedTimeframe = val);
-                    if (_useAutoThreshold && _isServerOnline) {
-                      await _syncOptimalThreshold(val);
-                    }
+                    await _onChartTimeframeChanged(val);
                   }
                 },
               ),
