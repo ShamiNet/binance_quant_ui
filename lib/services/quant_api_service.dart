@@ -19,6 +19,21 @@ class QuantApiService {
     }
   }
 
+  Future<double> getOptimalThreshold(String timeframe) async {
+    try {
+      final response = await http
+          .get(Uri.parse('$baseUrl/ai/threshold/$timeframe'))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) {
+        return 42.0;
+      }
+      final data = jsonDecode(response.body) as JsonMap;
+      return (data['optimal_threshold_pct'] as num?)?.toDouble() ?? 42.0;
+    } catch (_) {
+      return 42.0;
+    }
+  }
+
   Future<double> getTestnetBalance() async {
     final response = await http.get(Uri.parse('$baseUrl/testnet/balance'));
     if (response.statusCode != 200) {
@@ -54,18 +69,22 @@ class QuantApiService {
   Future<JsonMap> runMarketScan({
     required String timeframe,
     int topN = 35,
-    double minAiConfidence = 42.0,
+    double? minAiConfidence,
     bool notifyTelegram = true,
   }) async {
+    final payload = <String, dynamic>{
+      'timeframe': timeframe,
+      'top_n': topN,
+      'notify_telegram': notifyTelegram,
+    };
+    if (minAiConfidence != null) {
+      payload['min_ai_confidence'] = minAiConfidence;
+    }
+
     final response = await http.post(
       Uri.parse('$baseUrl/scanner/run'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'timeframe': timeframe,
-        'top_n': topN,
-        'min_ai_confidence': minAiConfidence,
-        'notify_telegram': notifyTelegram,
-      }),
+      body: jsonEncode(payload),
     );
 
     if (response.statusCode != 200) {
@@ -80,6 +99,10 @@ class QuantApiService {
 
     return {
       'ai_model_loaded': data['ai_model_loaded'] as bool? ?? false,
+      'applied_threshold_pct':
+          (data['applied_threshold_pct'] as num?)?.toDouble() ??
+              minAiConfidence ??
+              42.0,
       'signals': signals,
     };
   }

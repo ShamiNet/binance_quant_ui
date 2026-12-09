@@ -22,7 +22,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   String _selectedTimeframe = '1h';
   int _topCoins = 35;
-  double _minAiConfidence = 42.0;
+  bool _useAutoThreshold = true;
+  double _minAiConfidence = 41.8;
+  double? _appliedThresholdPct;
   bool _notifyTelegram = true;
 
   List<SpotSignal> _liveSignals = [];
@@ -45,10 +47,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (online) {
       await Future.wait([
+        if (_useAutoThreshold) _syncOptimalThreshold(_selectedTimeframe),
         _loadPortfolio(),
         _loadHistory(),
       ]);
     }
+  }
+
+  Future<void> _syncOptimalThreshold(String timeframe) async {
+    final optimal = await _api.getOptimalThreshold(timeframe);
+    if (!mounted) return;
+    setState(() {
+      _minAiConfidence = optimal.clamp(30.0, 80.0);
+    });
   }
 
   Future<void> _loadPortfolio() async {
@@ -77,7 +88,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  
   Future<void> _loadHistory() async {
     try {
       final history = await _api.getSignalsHistory(limit: 25);
@@ -96,18 +106,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final result = await _api.runMarketScan(
         timeframe: _selectedTimeframe,
         topN: _topCoins,
-        minAiConfidence: _minAiConfidence,
+        minAiConfidence: _useAutoThreshold ? null : _minAiConfidence,
         notifyTelegram: _notifyTelegram,
       );
 
       if (!mounted) return;
       final signals = result['signals'] as List<SpotSignal>;
+      final applied = (result['applied_threshold_pct'] as num?)?.toDouble();
+
       setState(() {
         _aiModelLoaded = result['ai_model_loaded'] as bool;
+        _appliedThresholdPct = applied;
+        if (_useAutoThreshold && applied != null) {
+          _minAiConfidence = applied.clamp(30.0, 80.0);
+        }
         _liveSignals = signals;
+        final threshLabel = applied != null ? ' (عتبة AI: ${applied.toStringAsFixed(1)}%)' : '';
         _statusMessage = signals.isEmpty
-            ? 'اكتمل الفحص على فريم $_selectedTimeframe: لا توجد عملات تطابق جميع الشروط حالياً.'
-            : 'تم العثور على ${signals.length} فرصة شراء فوري على فريم $_selectedTimeframe.';
+            ? 'اكتمل الفحص على فريم $_selectedTimeframe$threshLabel: لا توجد عملات تطابق جميع الشروط حالياً.'
+            : 'تم العثور على ${signals.length} فرصة شراء فوري على فريم $_selectedTimeframe$threshLabel.';
       });
       await _loadHistory();
     } catch (e) {
@@ -519,9 +536,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             color: Colors.teal.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
-                            'نموذج AI نشط',
-                            style: TextStyle(color: Colors.tealAccent, fontSize: 12),
+                          child: Text(
+                            _appliedThresholdPct != null
+                                ? 'نموذج AI نشط (${_appliedThresholdPct!.toStringAsFixed(1)}%)'
+                                : 'نموذج AI نشط',
+                            style: const TextStyle(color: Colors.tealAccent, fontSize: 12),
                           ),
                         ),
                     ],
@@ -795,8 +814,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 items: _timeframes
                     .map((tf) => DropdownMenuItem(value: tf, child: Text(tf)))
                     .toList(),
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedTimeframe = val);
+                onChanged: (val) async {
+                  if (val != null) {
+                    setState(() => _selectedTimeframe = val);
+                    if (_useAutoThreshold && _isServerOnline) {
+                      await _syncOptimalThreshold(val);
+                    }
+                  }
                 },
               ),
             ],
@@ -822,21 +846,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'الحد الأدنى لثقة AI: ${_minAiConfidence.toInt()}%',
-                style: const TextStyle(color: Colors.white70),
+              Checkbox(
+                value: _useAutoThreshold,
+                activeColor: Colors.tealAccent,
+                checkColor: Colors.black,
+                onChanged: (val) async {
+                  final enabled = val ?? true;
+                  setState(() => _useAutoThreshold = enabled);
+                  if (enabled && _isServerOnline) {
+                    await _syncOptimalThreshold(_selectedTimeframe);
+                  }
+                },
               ),
-              SizedBox(
-                width: 140,
-                child: Slider(
-                  value: _minAiConfidence,
-                  min: 30,
-                  max: 80,
-                  divisions: 10,
-                  activeColor: const Color(0xFFF0B90B),
-                  onChanged: (val) => setState(() => _minAiConfidence = val),
+              Text(
+                _useAutoThreshold
+                    ? 'عتبة AI المثلى (تلقائي): ${_minAiConfidence.toStringAsFixed(1)}%'
+                    : 'الحد الأدنى لثقة AI: ${_minAiConfidence.toInt()}%',
+                style: TextStyle(
+                  color: _useAutoThreshold ? Colors.tealAccent : Colors.white70,
+                  fontWeight: _useAutoThreshold ? FontWeight.bold : FontWeight.normal,
                 ),
               ),
+              if (!_useAutoThreshold)
+                SizedBox(
+                  width: 140,
+                  child: Slider(
+                    value: _minAiConfidence,
+                    min: 30,
+                    max: 80,
+                    divisions: 10,
+                    activeColor: const Color(0xFFF0B90B),
+                    onChanged: (val) => setState(() => _minAiConfidence = val),
+                  ),
+                ),
             ],
           ),
           Row(
