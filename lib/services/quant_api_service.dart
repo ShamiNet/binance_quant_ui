@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 
 typedef JsonMap = Map<String, dynamic>;
@@ -27,6 +28,15 @@ class QuantApiService {
     return (data['usdt_available'] as num).toDouble();
   }
 
+  Future<PortfolioSummary> getTestnetPortfolio() async {
+    final response = await http.get(Uri.parse('$baseUrl/testnet/portfolio'));
+    if (response.statusCode != 200) {
+      throw Exception('فشل قراءة بيانات المحفظة: ${response.body}');
+    }
+    final data = jsonDecode(response.body) as JsonMap;
+    return PortfolioSummary.fromJson(data);
+  }
+
   Future<List<SpotSignal>> getSignalsHistory({int limit = 25}) async {
     final response = await http.get(
       Uri.parse('$baseUrl/signals/history?limit=$limit'),
@@ -44,7 +54,7 @@ class QuantApiService {
   Future<JsonMap> runMarketScan({
     required String timeframe,
     int topN = 35,
-    double minAiConfidence = 45.0,
+    double minAiConfidence = 42.0,
     bool notifyTelegram = true,
   }) async {
     final response = await http.post(
@@ -91,6 +101,27 @@ class QuantApiService {
     final data = jsonDecode(response.body) as JsonMap;
     if (response.statusCode != 200) {
       throw Exception(data['detail'] ?? 'فشل تنفيذ أمر الشراء');
+    }
+    return data;
+  }
+
+  Future<JsonMap> executeTestnetSell({
+    required String symbol,
+    required double quantity,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/testnet/execute-sell'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'symbol': symbol,
+        'quantity': quantity,
+        'confirmed': true,
+      }),
+    );
+
+    final data = jsonDecode(response.body) as JsonMap;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'فشل تنفيذ أمر البيع');
     }
     return data;
   }

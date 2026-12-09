@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../services/quant_api_service.dart';
 
@@ -15,16 +16,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isServerOnline = false;
   double? _testnetBalance;
   bool _isLoadingBalance = false;
+  bool _isLoadingPortfolio = false;
   bool _isScanning = false;
   bool _aiModelLoaded = false;
 
   String _selectedTimeframe = '1h';
   int _topCoins = 35;
-  double _minAiConfidence = 45.0;
+  double _minAiConfidence = 42.0;
   bool _notifyTelegram = true;
 
   List<SpotSignal> _liveSignals = [];
   List<SpotSignal> _historySignals = [];
+  PortfolioSummary? _portfolio;
   String? _statusMessage;
 
   final List<String> _timeframes = ['15m', '1h', '4h', '1d'];
@@ -42,26 +45,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (online) {
       await Future.wait([
-        _loadBalance(),
+        _loadPortfolio(),
         _loadHistory(),
       ]);
     }
   }
 
-  Future<void> _loadBalance() async {
-    setState(() => _isLoadingBalance = true);
+  Future<void> _loadPortfolio() async {
+    setState(() {
+      _isLoadingBalance = true;
+      _isLoadingPortfolio = true;
+      _statusMessage = null;
+    });
     try {
-      final bal = await _api.getTestnetBalance();
+      final summary = await _api.getTestnetPortfolio();
       if (!mounted) return;
-      setState(() => _testnetBalance = bal);
+      setState(() {
+        _portfolio = summary;
+        _testnetBalance = summary.usdtAvailable;
+      });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _statusMessage = 'تنبيه الرصيد: $e');
+      setState(() => _statusMessage = 'تنبيه المحفظة: $e');
     } finally {
-      if (mounted) setState(() => _isLoadingBalance = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingBalance = false;
+          _isLoadingPortfolio = false;
+        });
+      }
     }
   }
 
+  
   Future<void> _loadHistory() async {
     try {
       final history = await _api.getSignalsHistory(limit: 25);
@@ -199,13 +215,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               );
                               if (!mounted) return;
                               Navigator.of(ctx).pop();
-                              await _loadBalance();
+                              await _loadPortfolio();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   backgroundColor: const Color(0xFF00C853),
                                   content: Text(
                                     'تم الشراء بنجاح! رقم الأمر: ${res['order_id']} | الكمية: ${res['filled_qty']}',
-                                    style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                      color: Colors.black,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               );
@@ -238,6 +257,184 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Future<void> _showSellConfirmationDialog(PortfolioHolding holding) async {
+    final qtyController = TextEditingController(text: holding.freeQty.toString());
+    bool isExecuting = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final enteredQty = double.tryParse(qtyController.text.trim()) ?? 0.0;
+            final estimatedUsdt = enteredQty * holding.currentPrice;
+
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                backgroundColor: const Color(0xFF1A2232),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: Color(0xFF2E3B52)),
+                ),
+                title: Row(
+                  children: [
+                    const Icon(Icons.sell, color: Colors.orangeAccent),
+                    const SizedBox(width: 8),
+                    Text(
+                      'تأكيد بيع فوري (${holding.symbol})',
+                      style: const TextStyle(color: Colors.white, fontSize: 18),
+                    ),
+                  ],
+                ),
+                content: SizedBox(
+                  width: 430,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'سيتم بيع الكمية المحددة بسعر السوق الفوري وتحويلها إلى USDT في محفظة Testnet.',
+                        style: TextStyle(color: Colors.amberAccent, fontSize: 13),
+                      ),
+                      const SizedBox(height: 14),
+                      _dialogInfoRow('الرصيد المتاح للبيع:', '${holding.freeQty} ${holding.asset}'),
+                      _dialogInfoRow('السعر اللحظي:', '${holding.currentPrice} USDT'),
+                      _dialogInfoRow(
+                        'العائد التقديري:',
+                        '${estimatedUsdt.toStringAsFixed(2)} USDT',
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _pctButton('25%', () {
+                            setDialogState(() {
+                              qtyController.text = (holding.freeQty * 0.25).toStringAsFixed(6);
+                            });
+                          }),
+                          _pctButton('50%', () {
+                            setDialogState(() {
+                              qtyController.text = (holding.freeQty * 0.50).toStringAsFixed(6);
+                            });
+                          }),
+                          _pctButton('75%', () {
+                            setDialogState(() {
+                              qtyController.text = (holding.freeQty * 0.75).toStringAsFixed(6);
+                            });
+                          }),
+                          _pctButton('100% (الكل)', () {
+                            setDialogState(() {
+                              qtyController.text = holding.freeQty.toString();
+                            });
+                          }),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: qtyController,
+                        onChanged: (_) => setDialogState(() {}),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          labelText: 'الكمية المراد بيعها (${holding.asset})',
+                          labelStyle: const TextStyle(color: Colors.white70),
+                          filled: true,
+                          fillColor: const Color(0xFF111722),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: isExecuting ? null : () => Navigator.of(ctx).pop(),
+                    child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.orangeAccent,
+                      foregroundColor: Colors.black,
+                    ),
+                    onPressed: isExecuting
+                        ? null
+                        : () async {
+                            final qty = double.tryParse(qtyController.text.trim());
+                            if (qty == null || qty <= 0 || qty > holding.freeQty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('يرجى إدخال كمية صحيحة ضمن الرصيد المتاح'),
+                                ),
+                              );
+                              return;
+                            }
+
+                            setDialogState(() => isExecuting = true);
+                            try {
+                              final res = await _api.executeTestnetSell(
+                                symbol: holding.symbol,
+                                quantity: qty,
+                              );
+                              if (!mounted) return;
+                              Navigator.of(ctx).pop();
+                              await _loadPortfolio();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: Colors.orangeAccent,
+                                  content: Text(
+                                    'تم البيع بنجاح! العائد: ${res['received_usdt']} USDT (أمر #${res['order_id']})',
+                                    style: const TextStyle(
+                                      color: Colors.black,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              setDialogState(() => isExecuting = false);
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: Colors.redAccent,
+                                  content: Text('فشل تنفيذ البيع: $e'),
+                                ),
+                              );
+                            }
+                          },
+                    icon: isExecuting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                          )
+                        : const Icon(Icons.check_circle),
+                    label: Text(isExecuting ? 'جاري البيع...' : 'تأكيد البيع الآن'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _pctButton(String label, VoidCallback onTap) {
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFFF0B90B),
+        side: const BorderSide(color: Color(0xFF2E3B52)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      ),
+      onPressed: onTap,
+      child: Text(label, style: const TextStyle(fontSize: 12)),
+    );
+  }
+
   Widget _dialogInfoRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -256,7 +453,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           backgroundColor: const Color(0xFF0E131D),
           appBar: AppBar(
@@ -278,7 +475,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _buildBalanceBadge(),
               const SizedBox(width: 12),
               IconButton(
-                tooltip: 'تحديث الاتصال والرصيد',
+                tooltip: 'تحديث الاتصال والمحفظة',
                 onPressed: _refreshDashboard,
                 icon: const Icon(Icons.refresh, color: Colors.white70),
               ),
@@ -290,6 +487,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               unselectedLabelColor: Colors.white60,
               tabs: [
                 Tab(icon: Icon(Icons.radar), text: 'الماسح الفوري المباشر'),
+                Tab(icon: Icon(Icons.account_balance_wallet_outlined), text: 'المحفظة والصفقات المفتوحة'),
                 Tab(icon: Icon(Icons.history), text: 'سجل الإشارات المحفوظة'),
               ],
             ),
@@ -332,14 +530,183 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(
                 child: TabBarView(
                   children: [
-                    _buildSignalsList(_liveSignals, emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.'),
-                    _buildSignalsList(_historySignals, emptyText: 'لا توجد إشارات محفوظة في قاعدة البيانات بعد.'),
+                    _buildSignalsList(
+                      _liveSignals,
+                      emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
+                    ),
+                    _buildPortfolioTab(),
+                    _buildSignalsList(
+                      _historySignals,
+                      emptyText: 'لا توجد إشارات محفوظة في قاعدة البيانات بعد.',
+                    ),
                   ],
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPortfolioTab() {
+    if (_isLoadingPortfolio && _portfolio == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFF0B90B)),
+      );
+    }
+
+    final summary = _portfolio;
+    if (summary == null) {
+      return const Center(
+        child: Text(
+          'تعذر تحميل بيانات المحفظة. تأكد من اتصال الخادم.',
+          style: TextStyle(color: Colors.white54, fontSize: 16),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF151C2B),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF28344B)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _portfolioStatCard(
+                  'إجمالي قيمة المحفظة',
+                  '${summary.totalPortfolioUsdt.toStringAsFixed(2)} USDT',
+                  const Color(0xFFF0B90B),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _portfolioStatCard(
+                  'السيولة النقدية (USDT)',
+                  '${summary.usdtAvailable.toStringAsFixed(2)} USDT',
+                  Colors.greenAccent,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: _portfolioStatCard(
+                  'قيمة العملات المفتوحة',
+                  '${summary.assetsValueUsdt.toStringAsFixed(2)} USDT',
+                  Colors.cyanAccent,
+                ),
+              ),
+              const SizedBox(width: 16),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1F2B42),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                ),
+                onPressed: _isLoadingPortfolio ? null : _loadPortfolio,
+                icon: const Icon(Icons.sync, size: 18),
+                label: const Text('تحديث الأسعار'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: summary.holdings.isEmpty
+              ? const Center(
+                  child: Text(
+                    'لا توجد عملات مشتراة حالياً في محفظة Testnet.',
+                    style: TextStyle(color: Colors.white54, fontSize: 16),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: summary.holdings.length,
+                  itemBuilder: (context, index) {
+                    final item = summary.holdings[index];
+                    return Card(
+                      color: const Color(0xFF151C2B),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: Color(0xFF28344B)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.cyanAccent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                item.symbol,
+                                style: const TextStyle(
+                                  color: Colors.cyanAccent,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 24),
+                            _metricItem('الكمية المتاحة', '${item.freeQty} ${item.asset}', Colors.white),
+                            const SizedBox(width: 28),
+                            _metricItem('السعر اللحظي', '${item.currentPrice} USDT', Colors.amberAccent),
+                            const SizedBox(width: 28),
+                            _metricItem(
+                              'القيمة الحالية',
+                              '${item.valueUsdt.toStringAsFixed(2)} USDT',
+                              const Color(0xFF00E676),
+                            ),
+                            const Spacer(),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.orangeAccent,
+                                foregroundColor: Colors.black,
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                              ),
+                              onPressed: () => _showSellConfirmationDialog(item),
+                              icon: const Icon(Icons.sell, size: 18),
+                              label: const Text(
+                                'بيع فوري (Testnet)',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _portfolioStatCard(String title, String value, Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101622),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF253047)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(color: accentColor, fontSize: 17, fontWeight: FontWeight.bold),
+          ),
+        ],
       ),
     );
   }
