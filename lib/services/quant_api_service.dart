@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:binance_quant_ui/models/coin_report.dart';
 import 'package:http/http.dart' as http;
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
@@ -17,6 +18,32 @@ class QuantApiService {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<CoinInspectionReport> inspectCoin({
+    required String symbol,
+    required String timeframe,
+    double? minAiConfidence,
+  }) async {
+    final payload = <String, dynamic>{
+      'symbol': symbol.trim(),
+      'timeframe': timeframe,
+    };
+    if (minAiConfidence != null) {
+      payload['min_ai_confidence'] = minAiConfidence;
+    }
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/coin/inspect'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(payload),
+    );
+
+    final data = jsonDecode(response.body) as JsonMap;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'فشل فحص العملة');
+    }
+    return CoinInspectionReport.fromJson(data);
   }
 
   Future<double> getOptimalThreshold(String timeframe) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/coin_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../services/quant_api_service.dart';
@@ -34,10 +35,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   final List<String> _timeframes = ['15m', '1h', '4h', '1d'];
 
+  final TextEditingController _inspectSymbolController =
+      TextEditingController(text: 'SOL/USDT');
+  bool _isInspectingCoin = false;
+  CoinInspectionReport? _coinReport;
+  String? _inspectError;
+
   @override
   void initState() {
     super.initState();
     _refreshDashboard();
+  }
+
+  @override
+  void dispose() {
+    _inspectSymbolController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runCoinInspection([String? customSymbol]) async {
+    final target = (customSymbol ?? _inspectSymbolController.text).trim();
+    if (target.isEmpty) return;
+    if (customSymbol != null) {
+      _inspectSymbolController.text = customSymbol;
+    }
+
+    setState(() {
+      _isInspectingCoin = true;
+      _inspectError = null;
+    });
+
+    try {
+      final report = await _api.inspectCoin(
+        symbol: target,
+        timeframe: _selectedTimeframe,
+        minAiConfidence: _useAutoThreshold ? null : _minAiConfidence,
+      );
+      if (!mounted) return;
+      setState(() => _coinReport = report);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _inspectError = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _isInspectingCoin = false);
+    }
   }
 
   Future<void> _refreshDashboard() async {
@@ -470,7 +511,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 3,
+        length: 4,
         child: Scaffold(
           backgroundColor: const Color(0xFF0E131D),
           appBar: AppBar(
@@ -506,6 +547,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Tab(icon: Icon(Icons.radar), text: 'الماسح الفوري المباشر'),
                 Tab(icon: Icon(Icons.account_balance_wallet_outlined), text: 'المحفظة والصفقات المفتوحة'),
                 Tab(icon: Icon(Icons.history), text: 'سجل الإشارات المحفوظة'),
+                Tab(icon: Icon(Icons.fact_check_outlined), text: 'فحص وتقرير عملة'),
               ],
             ),
           ),
@@ -558,12 +600,333 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _historySignals,
                       emptyText: 'لا توجد إشارات محفوظة في قاعدة البيانات بعد.',
                     ),
+                    _buildCoinInspectionTab(),
                   ],
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCoinInspectionTab() {
+    final quickCoins = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'XRP/USDT', 'DOGE/USDT'];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF151C2B),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF28344B)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'اختبار عملة وإصدار تقرير صلاحية الدخول (فني + ذكاء اصطناعي + اختبار تاريخي)',
+                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 260,
+                      child: TextField(
+                        controller: _inspectSymbolController,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        onSubmitted: (_) => _runCoinInspection(),
+                        decoration: InputDecoration(
+                          hintText: 'اكتب رمز العملة (مثال: SOL أو ETH/USDT)',
+                          hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+                          filled: true,
+                          fillColor: const Color(0xFF101622),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        ),
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.cyanAccent,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: (_isInspectingCoin || !_isServerOnline)
+                          ? null
+                          : () => _runCoinInspection(),
+                      icon: _isInspectingCoin
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                            )
+                          : const Icon(Icons.analytics_outlined),
+                      label: Text(
+                        _isInspectingCoin ? 'جاري الفحص والتحليل...' : 'فحص العملة وإصدار التقرير',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: quickCoins
+                          .map(
+                            (sym) => ActionChip(
+                              backgroundColor: const Color(0xFF1F2B42),
+                              label: Text(
+                                sym.replaceAll('/USDT', ''),
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                              onPressed: (_isInspectingCoin || !_isServerOnline)
+                                  ? null
+                                  : () => _runCoinInspection(sym),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (_inspectError != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.redAccent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.redAccent),
+              ),
+              child: Text(
+                _inspectError!,
+                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+          if (_coinReport != null) ...[
+            const SizedBox(height: 16),
+            _buildReportCard(_coinReport!),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReportCard(CoinInspectionReport report) {
+    final Color verdictColor = report.verdictCode == 'VALID'
+        ? const Color(0xFF00E676)
+        : report.verdictCode == 'WATCH'
+            ? Colors.amberAccent
+            : Colors.redAccent;
+
+    final IconData verdictIcon = report.verdictCode == 'VALID'
+        ? Icons.check_circle
+        : report.verdictCode == 'WATCH'
+            ? Icons.watch_later
+            : Icons.cancel;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF151C2B),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: verdictColor.withValues(alpha: 0.6), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(verdictIcon, color: verdictColor, size: 30),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'تقرير العملة ${report.symbol} (${report.timeframe}) — ${report.verdictTitle}',
+                      style: TextStyle(
+                        color: verdictColor,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      report.verdictSummary,
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              if (report.isValidEntry)
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00C853),
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  ),
+                  onPressed: () => _showBuyConfirmationDialog(report.toSpotSignal()),
+                  icon: const Icon(Icons.shopping_cart_checkout),
+                  label: const Text(
+                    'شراء فوري (Testnet)',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+            ],
+          ),
+          const Divider(color: Color(0xFF28344B), height: 28),
+          Wrap(
+            spacing: 28,
+            runSpacing: 12,
+            children: [
+              _metricItem('السعر اللحظي', '${report.livePrice} USDT', Colors.white),
+              _metricItem(
+                'ثقة AI / العتبة المثلى',
+                report.aiConfidencePct != null
+                    ? '${report.aiConfidencePct!.toStringAsFixed(1)}% / ${report.optimalThresholdPct.toStringAsFixed(1)}%'
+                    : 'غير متاح',
+                (report.aiConfidencePct ?? 0) >= report.optimalThresholdPct
+                    ? Colors.cyanAccent
+                    : Colors.orangeAccent,
+              ),
+              _metricItem(
+                'وقف الخسارة (SL)',
+                '${report.stopLoss} (-${report.riskPct}%)',
+                Colors.redAccent,
+              ),
+              _metricItem(
+                'الهدف الأول (TP1)',
+                '${report.takeProfit1} (+${report.rewardPct}%)',
+                Colors.greenAccent,
+              ),
+              _metricItem('الهدف الثاني (TP2)', '${report.takeProfit2}', Colors.tealAccent),
+              _metricItem('RSI / ADX', '${report.rsi14} / ${report.adx14}', Colors.amberAccent),
+              _metricItem('السيولة', '${report.volumeRatio}x', Colors.lightBlueAccent),
+            ],
+          ),
+          const Divider(color: Color(0xFF28344B), height: 28),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'العلامات الإيجابية المحققة:',
+                      style: TextStyle(
+                        color: Colors.greenAccent,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (report.passedChecks.isEmpty)
+                      const Text('لا توجد علامات إيجابية محققة حالياً.',
+                          style: TextStyle(color: Colors.white54, fontSize: 13))
+                    else
+                      ...report.passedChecks.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check, color: Colors.greenAccent, size: 16),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(item,
+                                    style: const TextStyle(color: Colors.white, fontSize: 13)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'ملاحظات التحذير أو أسباب عدم الدخول:',
+                      style: TextStyle(
+                        color: Colors.orangeAccent,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (report.failedChecks.isEmpty)
+                      const Text('جميع شروط الدخول مكتملة دون أي تحذيرات.',
+                          style: TextStyle(color: Colors.tealAccent, fontSize: 13))
+                    else
+                      ...report.failedChecks.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.warning_amber_rounded,
+                                  color: Colors.orangeAccent, size: 16),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(item,
+                                    style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Divider(color: Color(0xFF28344B), height: 28),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF101622),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF253047)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _metricItem(
+                  'نتائج الاختبار التاريخي (آخر 350 شمعة)',
+                  '${report.backtest.totalTrades} صفقة محاكاة',
+                  Colors.white,
+                ),
+                _metricItem(
+                  'نسبة نجاح الصفقات (Win Rate)',
+                  '${report.backtest.winRatePct}% (${report.backtest.wins} رابحة / ${report.backtest.losses} خاسرة)',
+                  report.backtest.winRatePct >= 50 ? Colors.greenAccent : Colors.amberAccent,
+                ),
+                _metricItem(
+                  'صافي العائد التراكمي بالاختبار',
+                  '${report.backtest.netReturnPct >= 0 ? '+' : ''}${report.backtest.netReturnPct}%',
+                  report.backtest.netReturnPct >= 0 ? const Color(0xFF00E676) : Colors.redAccent,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
