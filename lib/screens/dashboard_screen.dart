@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../models/coin_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../services/quant_api_service.dart';
+import '../models/trade_record.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -32,11 +34,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<SpotSignal> _historySignals = [];
   PortfolioSummary? _portfolio;
   String? _statusMessage;
+  TradeLedgerSummary? _tradeLedger;
 
   final List<String> _timeframes = ['15m', '1h', '4h', '1d'];
 
-  final TextEditingController _inspectSymbolController =
-      TextEditingController(text: 'SOL/USDT');
+  final TextEditingController _inspectSymbolController = TextEditingController(
+    text: 'SOL/USDT',
+  );
   bool _isInspectingCoin = false;
   CoinInspectionReport? _coinReport;
   String? _inspectError;
@@ -75,7 +79,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() => _coinReport = report);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _inspectError = e.toString().replaceFirst('Exception: ', ''));
+      setState(
+        () => _inspectError = e.toString().replaceFirst('Exception: ', ''),
+      );
     } finally {
       if (mounted) setState(() => _isInspectingCoin = false);
     }
@@ -110,11 +116,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _statusMessage = null;
     });
     try {
-      final summary = await _api.getTestnetPortfolio();
+      final results = await Future.wait([
+        _api.getTestnetPortfolio(),
+        _api.getTradeLedger(),
+      ]);
       if (!mounted) return;
+      final summary = results[0] as PortfolioSummary;
+      final ledger = results[1] as TradeLedgerSummary;
       setState(() {
         _portfolio = summary;
         _testnetBalance = summary.usdtAvailable;
+        _tradeLedger = ledger;
       });
     } catch (e) {
       if (!mounted) return;
@@ -162,7 +174,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _minAiConfidence = applied.clamp(30.0, 80.0);
         }
         _liveSignals = signals;
-        final threshLabel = applied != null ? ' (عتبة AI: ${applied.toStringAsFixed(1)}%)' : '';
+        final threshLabel = applied != null
+            ? ' (عتبة AI: ${applied.toStringAsFixed(1)}%)'
+            : '';
         _statusMessage = signals.isEmpty
             ? 'اكتمل الفحص على فريم $_selectedTimeframe$threshLabel: لا توجد عملات تطابق جميع الشروط حالياً.'
             : 'تم العثور على ${signals.length} فرصة شراء فوري على فريم $_selectedTimeframe$threshLabel.';
@@ -212,10 +226,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       const Text(
                         'التنفيذ مقيد بحساب التجربة الفوري (Spot Testnet Only) دون أي رافعة مالية.',
-                        style: TextStyle(color: Colors.amberAccent, fontSize: 13),
+                        style: TextStyle(
+                          color: Colors.amberAccent,
+                          fontSize: 13,
+                        ),
                       ),
                       const SizedBox(height: 14),
-                      _dialogInfoRow('سعر الدخول المرجعي:', '${signal.entryPrice} USDT'),
+                      _dialogInfoRow(
+                        'سعر الدخول المرجعي:',
+                        '${signal.entryPrice} USDT',
+                      ),
                       _dialogInfoRow(
                         'وقف الخسارة (SL):',
                         '${signal.stopLoss.toStringAsFixed(4)} (-${signal.riskPct.toStringAsFixed(2)}%)',
@@ -227,7 +247,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(height: 16),
                       TextField(
                         controller: amountController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
                           labelText: 'مبلغ الشراء (USDT التجريبي)',
@@ -244,8 +266,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 actions: [
                   TextButton(
-                    onPressed: isExecuting ? null : () => Navigator.of(ctx).pop(),
-                    child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+                    onPressed: isExecuting
+                        ? null
+                        : () => Navigator.of(ctx).pop(),
+                    child: const Text(
+                      'إلغاء',
+                      style: TextStyle(color: Colors.white70),
+                    ),
                   ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
@@ -255,11 +282,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onPressed: isExecuting
                         ? null
                         : () async {
-                            final amount = double.tryParse(amountController.text.trim());
+                            final amount = double.tryParse(
+                              amountController.text.trim(),
+                            );
                             if (amount == null || amount <= 10) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('يرجى إدخال مبلغ أكبر من 10 USDT'),
+                                  content: Text(
+                                    'يرجى إدخال مبلغ أكبر من 10 USDT',
+                                  ),
                                 ),
                               );
                               return;
@@ -301,10 +332,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.black,
+                            ),
                           )
                         : const Icon(Icons.check_circle),
-                    label: Text(isExecuting ? 'جاري التنفيذ...' : 'تأكيد الشراء الآن'),
+                    label: Text(
+                      isExecuting ? 'جاري التنفيذ...' : 'تأكيد الشراء الآن',
+                    ),
                   ),
                 ],
               ),
@@ -316,7 +352,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _showSellConfirmationDialog(PortfolioHolding holding) async {
-    final qtyController = TextEditingController(text: holding.freeQty.toString());
+    final qtyController = TextEditingController(
+      text: holding.freeQty.toString(),
+    );
     bool isExecuting = false;
 
     await showDialog<void>(
@@ -325,7 +363,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            final enteredQty = double.tryParse(qtyController.text.trim()) ?? 0.0;
+            final enteredQty =
+                double.tryParse(qtyController.text.trim()) ?? 0.0;
             final estimatedUsdt = enteredQty * holding.currentPrice;
 
             return Directionality(
@@ -354,11 +393,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       const Text(
                         'سيتم بيع الكمية المحددة بسعر السوق الفوري وتحويلها إلى USDT في محفظة Testnet.',
-                        style: TextStyle(color: Colors.amberAccent, fontSize: 13),
+                        style: TextStyle(
+                          color: Colors.amberAccent,
+                          fontSize: 13,
+                        ),
                       ),
                       const SizedBox(height: 14),
-                      _dialogInfoRow('الرصيد المتاح للبيع:', '${holding.freeQty} ${holding.asset}'),
-                      _dialogInfoRow('السعر اللحظي:', '${holding.currentPrice} USDT'),
+                      _dialogInfoRow(
+                        'الرصيد المتاح للبيع:',
+                        '${holding.freeQty} ${holding.asset}',
+                      ),
+                      _dialogInfoRow(
+                        'السعر اللحظي:',
+                        '${holding.currentPrice} USDT',
+                      ),
                       _dialogInfoRow(
                         'العائد التقديري:',
                         '${estimatedUsdt.toStringAsFixed(2)} USDT',
@@ -369,17 +417,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           _pctButton('25%', () {
                             setDialogState(() {
-                              qtyController.text = (holding.freeQty * 0.25).toStringAsFixed(6);
+                              qtyController.text = (holding.freeQty * 0.25)
+                                  .toStringAsFixed(6);
                             });
                           }),
                           _pctButton('50%', () {
                             setDialogState(() {
-                              qtyController.text = (holding.freeQty * 0.50).toStringAsFixed(6);
+                              qtyController.text = (holding.freeQty * 0.50)
+                                  .toStringAsFixed(6);
                             });
                           }),
                           _pctButton('75%', () {
                             setDialogState(() {
-                              qtyController.text = (holding.freeQty * 0.75).toStringAsFixed(6);
+                              qtyController.text = (holding.freeQty * 0.75)
+                                  .toStringAsFixed(6);
                             });
                           }),
                           _pctButton('100% (الكل)', () {
@@ -393,7 +444,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       TextField(
                         controller: qtyController,
                         onChanged: (_) => setDialogState(() {}),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
                           labelText: 'الكمية المراد بيعها (${holding.asset})',
@@ -410,8 +463,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 actions: [
                   TextButton(
-                    onPressed: isExecuting ? null : () => Navigator.of(ctx).pop(),
-                    child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+                    onPressed: isExecuting
+                        ? null
+                        : () => Navigator.of(ctx).pop(),
+                    child: const Text(
+                      'إلغاء',
+                      style: TextStyle(color: Colors.white70),
+                    ),
                   ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
@@ -421,11 +479,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onPressed: isExecuting
                         ? null
                         : () async {
-                            final qty = double.tryParse(qtyController.text.trim());
-                            if (qty == null || qty <= 0 || qty > holding.freeQty) {
+                            final qty = double.tryParse(
+                              qtyController.text.trim(),
+                            );
+                            if (qty == null ||
+                                qty <= 0 ||
+                                qty > holding.freeQty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('يرجى إدخال كمية صحيحة ضمن الرصيد المتاح'),
+                                  content: Text(
+                                    'يرجى إدخال كمية صحيحة ضمن الرصيد المتاح',
+                                  ),
                                 ),
                               );
                               return;
@@ -467,10 +531,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.black,
+                            ),
                           )
                         : const Icon(Icons.check_circle),
-                    label: Text(isExecuting ? 'جاري البيع...' : 'تأكيد البيع الآن'),
+                    label: Text(
+                      isExecuting ? 'جاري البيع...' : 'تأكيد البيع الآن',
+                    ),
                   ),
                 ],
               ),
@@ -500,7 +569,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(color: Colors.white70)),
-          Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
@@ -545,9 +620,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               unselectedLabelColor: Colors.white60,
               tabs: [
                 Tab(icon: Icon(Icons.radar), text: 'الماسح الفوري المباشر'),
-                Tab(icon: Icon(Icons.account_balance_wallet_outlined), text: 'المحفظة والصفقات المفتوحة'),
+                Tab(
+                  icon: Icon(Icons.account_balance_wallet_outlined),
+                  text: 'المحفظة والصفقات المفتوحة',
+                ),
                 Tab(icon: Icon(Icons.history), text: 'سجل الإشارات المحفوظة'),
-                Tab(icon: Icon(Icons.fact_check_outlined), text: 'فحص وتقرير عملة'),
+                Tab(
+                  icon: Icon(Icons.fact_check_outlined),
+                  text: 'فحص وتقرير عملة',
+                ),
               ],
             ),
           ),
@@ -557,7 +638,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (_statusMessage != null)
                 Container(
                   width: double.infinity,
-                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: const Color(0xFF1A2232),
@@ -566,14 +650,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline, color: Color(0xFFF0B90B), size: 20),
+                      const Icon(
+                        Icons.info_outline,
+                        color: Color(0xFFF0B90B),
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(_statusMessage!, style: const TextStyle(color: Colors.white)),
+                        child: Text(
+                          _statusMessage!,
+                          style: const TextStyle(color: Colors.white),
+                        ),
                       ),
                       if (_aiModelLoaded)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.teal.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
@@ -582,7 +676,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             _appliedThresholdPct != null
                                 ? 'نموذج AI نشط (${_appliedThresholdPct!.toStringAsFixed(1)}%)'
                                 : 'نموذج AI نشط',
-                            style: const TextStyle(color: Colors.tealAccent, fontSize: 12),
+                            style: const TextStyle(
+                              color: Colors.tealAccent,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                     ],
@@ -593,7 +690,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     _buildSignalsList(
                       _liveSignals,
-                      emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
+                      emptyText:
+                          'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
                     ),
                     _buildPortfolioTab(),
                     _buildSignalsList(
@@ -612,7 +710,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildCoinInspectionTab() {
-    final quickCoins = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'XRP/USDT', 'DOGE/USDT'];
+    final quickCoins = [
+      'BTC/USDT',
+      'ETH/USDT',
+      'SOL/USDT',
+      'BNB/USDT',
+      'XRP/USDT',
+      'DOGE/USDT',
+    ];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -631,7 +736,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 const Text(
                   'اختبار عملة وإصدار تقرير صلاحية الدخول (فني + ذكاء اصطناعي + اختبار تاريخي)',
-                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -643,17 +752,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       width: 260,
                       child: TextField(
                         controller: _inspectSymbolController,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                         onSubmitted: (_) => _runCoinInspection(),
                         decoration: InputDecoration(
                           hintText: 'اكتب رمز العملة (مثال: SOL أو ETH/USDT)',
-                          hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+                          hintStyle: const TextStyle(
+                            color: Colors.white38,
+                            fontSize: 13,
+                          ),
                           filled: true,
                           fillColor: const Color(0xFF101622),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -661,8 +779,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.cyanAccent,
                         foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 15,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       onPressed: (_isInspectingCoin || !_isServerOnline)
                           ? null
@@ -671,11 +794,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.black,
+                              ),
                             )
                           : const Icon(Icons.analytics_outlined),
                       label: Text(
-                        _isInspectingCoin ? 'جاري الفحص والتحليل...' : 'فحص العملة وإصدار التقرير',
+                        _isInspectingCoin
+                            ? 'جاري الفحص والتحليل...'
+                            : 'فحص العملة وإصدار التقرير',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -687,7 +815,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               backgroundColor: const Color(0xFF1F2B42),
                               label: Text(
                                 sym.replaceAll('/USDT', ''),
-                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                ),
                               ),
                               onPressed: (_isInspectingCoin || !_isServerOnline)
                                   ? null
@@ -713,7 +844,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               child: Text(
                 _inspectError!,
-                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -730,21 +864,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final Color verdictColor = report.verdictCode == 'VALID'
         ? const Color(0xFF00E676)
         : report.verdictCode == 'WATCH'
-            ? Colors.amberAccent
-            : Colors.redAccent;
+        ? Colors.amberAccent
+        : Colors.redAccent;
 
     final IconData verdictIcon = report.verdictCode == 'VALID'
         ? Icons.check_circle
         : report.verdictCode == 'WATCH'
-            ? Icons.watch_later
-            : Icons.cancel;
+        ? Icons.watch_later
+        : Icons.cancel;
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: const Color(0xFF151C2B),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: verdictColor.withValues(alpha: 0.6), width: 1.5),
+        border: Border.all(
+          color: verdictColor.withValues(alpha: 0.6),
+          width: 1.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -768,7 +905,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 4),
                     Text(
                       report.verdictSummary,
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -778,9 +918,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF00C853),
                     foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 14,
+                    ),
                   ),
-                  onPressed: () => _showBuyConfirmationDialog(report.toSpotSignal()),
+                  onPressed: () =>
+                      _showBuyConfirmationDialog(report.toSpotSignal()),
                   icon: const Icon(Icons.shopping_cart_checkout),
                   label: const Text(
                     'شراء فوري (Testnet)',
@@ -794,7 +938,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             spacing: 28,
             runSpacing: 12,
             children: [
-              _metricItem('السعر اللحظي', '${report.livePrice} USDT', Colors.white),
+              _metricItem(
+                'السعر اللحظي',
+                '${report.livePrice} USDT',
+                Colors.white,
+              ),
               _metricItem(
                 'ثقة AI / العتبة المثلى',
                 report.aiConfidencePct != null
@@ -814,9 +962,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 '${report.takeProfit1} (+${report.rewardPct}%)',
                 Colors.greenAccent,
               ),
-              _metricItem('الهدف الثاني (TP2)', '${report.takeProfit2}', Colors.tealAccent),
-              _metricItem('RSI / ADX', '${report.rsi14} / ${report.adx14}', Colors.amberAccent),
-              _metricItem('السيولة', '${report.volumeRatio}x', Colors.lightBlueAccent),
+              _metricItem(
+                'الهدف الثاني (TP2)',
+                '${report.takeProfit2}',
+                Colors.tealAccent,
+              ),
+              _metricItem(
+                'RSI / ADX',
+                '${report.rsi14} / ${report.adx14}',
+                Colors.amberAccent,
+              ),
+              _metricItem(
+                'السيولة',
+                '${report.volumeRatio}x',
+                Colors.lightBlueAccent,
+              ),
             ],
           ),
           const Divider(color: Color(0xFF28344B), height: 28),
@@ -837,19 +997,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: 8),
                     if (report.passedChecks.isEmpty)
-                      const Text('لا توجد علامات إيجابية محققة حالياً.',
-                          style: TextStyle(color: Colors.white54, fontSize: 13))
+                      const Text(
+                        'لا توجد علامات إيجابية محققة حالياً.',
+                        style: TextStyle(color: Colors.white54, fontSize: 13),
+                      )
                     else
                       ...report.passedChecks.map(
                         (item) => Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Row(
                             children: [
-                              const Icon(Icons.check, color: Colors.greenAccent, size: 16),
+                              const Icon(
+                                Icons.check,
+                                color: Colors.greenAccent,
+                                size: 16,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(item,
-                                    style: const TextStyle(color: Colors.white, fontSize: 13)),
+                                child: Text(
+                                  item,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -873,20 +1044,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: 8),
                     if (report.failedChecks.isEmpty)
-                      const Text('جميع شروط الدخول مكتملة دون أي تحذيرات.',
-                          style: TextStyle(color: Colors.tealAccent, fontSize: 13))
+                      const Text(
+                        'جميع شروط الدخول مكتملة دون أي تحذيرات.',
+                        style: TextStyle(
+                          color: Colors.tealAccent,
+                          fontSize: 13,
+                        ),
+                      )
                     else
                       ...report.failedChecks.map(
                         (item) => Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Row(
                             children: [
-                              const Icon(Icons.warning_amber_rounded,
-                                  color: Colors.orangeAccent, size: 16),
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                color: Colors.orangeAccent,
+                                size: 16,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(item,
-                                    style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                                child: Text(
+                                  item,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 13,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -916,12 +1100,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _metricItem(
                   'نسبة نجاح الصفقات (Win Rate)',
                   '${report.backtest.winRatePct}% (${report.backtest.wins} رابحة / ${report.backtest.losses} خاسرة)',
-                  report.backtest.winRatePct >= 50 ? Colors.greenAccent : Colors.amberAccent,
+                  report.backtest.winRatePct >= 50
+                      ? Colors.greenAccent
+                      : Colors.amberAccent,
                 ),
                 _metricItem(
                   'صافي العائد التراكمي بالاختبار',
                   '${report.backtest.netReturnPct >= 0 ? '+' : ''}${report.backtest.netReturnPct}%',
-                  report.backtest.netReturnPct >= 0 ? const Color(0xFF00E676) : Colors.redAccent,
+                  report.backtest.netReturnPct >= 0
+                      ? const Color(0xFF00E676)
+                      : Colors.redAccent,
                 ),
               ],
             ),
@@ -948,126 +1136,323 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    return Column(
-      children: [
-        Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF151C2B),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF28344B)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _portfolioStatCard(
-                  'إجمالي قيمة المحفظة',
-                  '${summary.totalPortfolioUsdt.toStringAsFixed(2)} USDT',
-                  const Color(0xFFF0B90B),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _portfolioStatCard(
-                  'السيولة النقدية (USDT)',
-                  '${summary.usdtAvailable.toStringAsFixed(2)} USDT',
-                  Colors.greenAccent,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _portfolioStatCard(
-                  'قيمة العملات المفتوحة',
-                  '${summary.assetsValueUsdt.toStringAsFixed(2)} USDT',
-                  Colors.cyanAccent,
-                ),
-              ),
-              const SizedBox(width: 16),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1F2B42),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                ),
-                onPressed: _isLoadingPortfolio ? null : _loadPortfolio,
-                icon: const Icon(Icons.sync, size: 18),
-                label: const Text('تحديث الأسعار'),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: summary.holdings.isEmpty
-              ? const Center(
-                  child: Text(
-                    'لا توجد عملات مشتراة حالياً في محفظة Testnet.',
-                    style: TextStyle(color: Colors.white54, fontSize: 16),
+    final ledger = _tradeLedger;
+    final totalPnl = ledger?.totalRealizedPnlUsdt ?? 0.0;
+    final pnlColor = totalPnl > 0
+        ? const Color(0xFF00E676)
+        : totalPnl < 0
+        ? Colors.redAccent
+        : Colors.white70;
+    final pnlPrefix = totalPnl > 0 ? '+' : '';
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF151C2B),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF28344B)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _portfolioStatCard(
+                    'إجمالي قيمة المحفظة',
+                    '${summary.totalPortfolioUsdt.toStringAsFixed(2)} USDT',
+                    const Color(0xFFF0B90B),
                   ),
-                )
-              : ListView.builder(
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _portfolioStatCard(
+                    'السيولة النقدية (USDT)',
+                    '${summary.usdtAvailable.toStringAsFixed(2)} USDT',
+                    Colors.greenAccent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _portfolioStatCard(
+                    'قيمة العملات المفتوحة',
+                    '${summary.assetsValueUsdt.toStringAsFixed(2)} USDT',
+                    Colors.cyanAccent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _portfolioStatCard(
+                    'صافي الربح/الخسارة (PnL)',
+                    '$pnlPrefix${totalPnl.toStringAsFixed(2)} USDT (${ledger?.winRatePct.toStringAsFixed(0) ?? 0}% نجاح)',
+                    pnlColor,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1F2B42),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                  onPressed: _isLoadingPortfolio ? null : _loadPortfolio,
+                  icon: const Icon(Icons.sync, size: 18),
+                  label: const Text('تحديث الأسعار'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'العملات المفتوحة في المحفظة',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (summary.holdings.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF151C2B),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF28344B)),
+              ),
+              child: const Center(
+                child: Text(
+                  'لا توجد عملات مشتراة حالياً في محفظة Testnet.',
+                  style: TextStyle(color: Colors.white54, fontSize: 15),
+                ),
+              ),
+            )
+          else
+            ...summary.holdings.map(
+              (item) => Card(
+                color: const Color(0xFF151C2B),
+                margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: Color(0xFF28344B)),
+                ),
+                child: Padding(
                   padding: const EdgeInsets.all(16),
-                  itemCount: summary.holdings.length,
-                  itemBuilder: (context, index) {
-                    final item = summary.holdings[index];
-                    return Card(
-                      color: const Color(0xFF151C2B),
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: Color(0xFF28344B)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.cyanAccent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                item.symbol,
-                                style: const TextStyle(
-                                  color: Colors.cyanAccent,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 24),
-                            _metricItem('الكمية المتاحة', '${item.freeQty} ${item.asset}', Colors.white),
-                            const SizedBox(width: 28),
-                            _metricItem('السعر اللحظي', '${item.currentPrice} USDT', Colors.amberAccent),
-                            const SizedBox(width: 28),
-                            _metricItem(
-                              'القيمة الحالية',
-                              '${item.valueUsdt.toStringAsFixed(2)} USDT',
-                              const Color(0xFF00E676),
-                            ),
-                            const Spacer(),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.orangeAccent,
-                                foregroundColor: Colors.black,
-                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                              ),
-                              onPressed: () => _showSellConfirmationDialog(item),
-                              icon: const Icon(Icons.sell, size: 18),
-                              label: const Text(
-                                'بيع فوري (Testnet)',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          ],
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.cyanAccent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          item.symbol,
+                          style: const TextStyle(
+                            color: Colors.cyanAccent,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
-                    );
-                  },
+                      const SizedBox(width: 24),
+                      _metricItem(
+                        'الكمية المتاحة',
+                        '${item.freeQty} ${item.asset}',
+                        Colors.white,
+                      ),
+                      const SizedBox(width: 28),
+                      _metricItem(
+                        'السعر اللحظي',
+                        '${item.currentPrice} USDT',
+                        Colors.amberAccent,
+                      ),
+                      const SizedBox(width: 28),
+                      _metricItem(
+                        'القيمة الحالية',
+                        '${item.valueUsdt.toStringAsFixed(2)} USDT',
+                        const Color(0xFF00E676),
+                      ),
+                      const Spacer(),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.orangeAccent,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 12,
+                          ),
+                        ),
+                        onPressed: () => _showSellConfirmationDialog(item),
+                        icon: const Icon(Icons.sell, size: 18),
+                        label: const Text(
+                          'بيع فوري (Testnet)',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-        ),
-      ],
+              ),
+            ),
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              const Text(
+                'سجل الصفقات المنفذة والأرباح المحققة',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (ledger != null)
+                Text(
+                  '(${ledger.totalOrders} أمر | ${ledger.closedTrades} صفقة مغلقة)',
+                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (ledger == null || ledger.trades.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF151C2B),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF28344B)),
+              ),
+              child: const Center(
+                child: Text(
+                  'لم يتم تنفيذ أي صفقات عبر المنصة بعد. ستظهر هنا تفاصيل الشراء والبيع وصافي الربح تلقائياً.',
+                  style: TextStyle(color: Colors.white54, fontSize: 14),
+                ),
+              ),
+            )
+          else
+            ...ledger.trades.map((trade) {
+              final isBuy = trade.side == 'BUY';
+              final sideColor = isBuy
+                  ? const Color(0xFF00E676)
+                  : Colors.orangeAccent;
+              final tradePnl = trade.realizedPnlUsdt;
+              final tradePnlPct = trade.realizedPnlPct;
+
+              return Card(
+                color: const Color(0xFF151C2B),
+                margin: const EdgeInsets.only(bottom: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFF253047)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sideColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isBuy ? 'شراء BUY' : 'بيع SELL',
+                          style: TextStyle(
+                            color: sideColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      SizedBox(
+                        width: 110,
+                        child: Text(
+                          trade.symbol,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      _metricItem(
+                        'الكمية',
+                        '${trade.quantity}',
+                        Colors.white70,
+                      ),
+                      const SizedBox(width: 24),
+                      _metricItem(
+                        'سعر التنفيذ',
+                        '${trade.price} USDT',
+                        Colors.amberAccent,
+                      ),
+                      const SizedBox(width: 24),
+                      _metricItem(
+                        'الإجمالي',
+                        '${trade.usdtAmount.toStringAsFixed(2)} USDT',
+                        Colors.white,
+                      ),
+                      const Spacer(),
+                      if (!isBuy && tradePnl != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (tradePnl >= 0 ? Colors.green : Colors.red)
+                                .withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: tradePnl >= 0
+                                  ? Colors.greenAccent
+                                  : Colors.redAccent,
+                            ),
+                          ),
+                          child: Text(
+                            'الربح/الخسارة: ${tradePnl >= 0 ? '+' : ''}${tradePnl.toStringAsFixed(2)} USDT (${tradePnlPct != null ? '${tradePnlPct >= 0 ? '+' : ''}${tradePnlPct.toStringAsFixed(2)}%' : ''})',
+                            style: TextStyle(
+                              color: tradePnl >= 0
+                                  ? Colors.greenAccent
+                                  : Colors.redAccent,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          '#${trade.orderId}',
+                          style: const TextStyle(
+                            color: Colors.white38,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 
@@ -1082,11 +1467,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+          Text(
+            title,
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
+          ),
           const SizedBox(height: 6),
           Text(
             value,
-            style: TextStyle(color: accentColor, fontSize: 17, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: accentColor,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),
@@ -1132,19 +1524,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF1F293D),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0B90B).withValues(alpha: 0.5)),
+        border: Border.all(
+          color: const Color(0xFFF0B90B).withValues(alpha: 0.5),
+        ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.account_balance_wallet, size: 16, color: Color(0xFFF0B90B)),
+          const Icon(
+            Icons.account_balance_wallet,
+            size: 16,
+            color: Color(0xFFF0B90B),
+          ),
           const SizedBox(width: 6),
           Text(
             _isLoadingBalance
                 ? 'جاري القراءة...'
                 : _testnetBalance != null
-                    ? 'Testnet: ${_testnetBalance!.toStringAsFixed(2)} USDT'
-                    : 'Testnet: --',
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                ? 'Testnet: ${_testnetBalance!.toStringAsFixed(2)} USDT'
+                : 'Testnet: --',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),
@@ -1168,12 +1570,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('الفريم الزمني:', style: TextStyle(color: Colors.white70)),
+              const Text(
+                'الفريم الزمني:',
+                style: TextStyle(color: Colors.white70),
+              ),
               const SizedBox(width: 8),
               DropdownButton<String>(
                 value: _selectedTimeframe,
                 dropdownColor: const Color(0xFF1A2232),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
                 items: _timeframes
                     .map((tf) => DropdownMenuItem(value: tf, child: Text(tf)))
                     .toList(),
@@ -1191,14 +1599,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('أعلى العملات سيولة:', style: TextStyle(color: Colors.white70)),
+              const Text(
+                'أعلى العملات سيولة:',
+                style: TextStyle(color: Colors.white70),
+              ),
               const SizedBox(width: 8),
               DropdownButton<int>(
                 value: _topCoins,
                 dropdownColor: const Color(0xFF1A2232),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
                 items: [15, 25, 35, 50]
-                    .map((n) => DropdownMenuItem(value: n, child: Text('$n عملة')))
+                    .map(
+                      (n) => DropdownMenuItem(value: n, child: Text('$n عملة')),
+                    )
                     .toList(),
                 onChanged: (val) {
                   if (val != null) setState(() => _topCoins = val);
@@ -1227,7 +1643,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     : 'الحد الأدنى لثقة AI: ${_minAiConfidence.toInt()}%',
                 style: TextStyle(
                   color: _useAutoThreshold ? Colors.tealAccent : Colors.white70,
-                  fontWeight: _useAutoThreshold ? FontWeight.bold : FontWeight.normal,
+                  fontWeight: _useAutoThreshold
+                      ? FontWeight.bold
+                      : FontWeight.normal,
                 ),
               ),
               if (!_useAutoThreshold)
@@ -1250,9 +1668,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Checkbox(
                 value: _notifyTelegram,
                 activeColor: const Color(0xFFF0B90B),
-                onChanged: (val) => setState(() => _notifyTelegram = val ?? true),
+                onChanged: (val) =>
+                    setState(() => _notifyTelegram = val ?? true),
               ),
-              const Text('إرسال لتيليجرام', style: TextStyle(color: Colors.white70)),
+              const Text(
+                'إرسال لتيليجرام',
+                style: TextStyle(color: Colors.white70),
+              ),
             ],
           ),
           ElevatedButton.icon(
@@ -1260,14 +1682,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               backgroundColor: const Color(0xFFF0B90B),
               foregroundColor: Colors.black,
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             onPressed: (_isScanning || !_isServerOnline) ? null : _triggerScan,
             icon: _isScanning
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.black,
+                    ),
                   )
                 : const Icon(Icons.search),
             label: Text(
@@ -1280,7 +1707,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildSignalsList(List<SpotSignal> signals, {required String emptyText}) {
+  Widget _buildSignalsList(
+    List<SpotSignal> signals, {
+    required String emptyText,
+  }) {
     if (signals.isEmpty) {
       return Center(
         child: Text(
@@ -1310,7 +1740,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF00C853).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
@@ -1330,7 +1763,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         backgroundColor: const Color(0xFF1F2B42),
                         label: Text(
                           'ثقة AI: ${sig.aiConfidencePct!.toStringAsFixed(1)}%',
-                          style: const TextStyle(color: Colors.cyanAccent, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.cyanAccent,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     const Spacer(),
@@ -1353,7 +1789,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   spacing: 24,
                   runSpacing: 8,
                   children: [
-                    _metricItem('سعر الدخول', '${sig.entryPrice} USDT', Colors.white),
+                    _metricItem(
+                      'سعر الدخول',
+                      '${sig.entryPrice} USDT',
+                      Colors.white,
+                    ),
                     _metricItem(
                       'وقف الخسارة (SL)',
                       '${sig.stopLoss.toStringAsFixed(4)} (-${sig.riskPct.toStringAsFixed(2)}%)',
@@ -1369,8 +1809,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       sig.takeProfit2.toStringAsFixed(4),
                       Colors.tealAccent,
                     ),
-                    _metricItem('RSI (14)', sig.rsi14.toStringAsFixed(1), Colors.amberAccent),
-                    _metricItem('السيولة', '${sig.volumeRatio.toStringAsFixed(2)}x', Colors.lightBlueAccent),
+                    _metricItem(
+                      'RSI (14)',
+                      sig.rsi14.toStringAsFixed(1),
+                      Colors.amberAccent,
+                    ),
+                    _metricItem(
+                      'السيولة',
+                      '${sig.volumeRatio.toStringAsFixed(2)}x',
+                      Colors.lightBlueAccent,
+                    ),
                   ],
                 ),
                 if (sig.reasons.isNotEmpty) ...[
@@ -1381,12 +1829,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: sig.reasons
                         .map(
                           (r) => Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFF101622),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text('• $r', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                            child: Text(
+                              '• $r',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                         )
                         .toList(),
@@ -1404,9 +1861,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white54, fontSize: 12),
+        ),
         const SizedBox(height: 3),
-        Text(value, style: TextStyle(color: valueColor, fontWeight: FontWeight.bold, fontSize: 14)),
+        Text(
+          value,
+          style: TextStyle(
+            color: valueColor,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
       ],
     );
   }

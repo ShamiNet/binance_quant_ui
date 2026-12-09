@@ -1,8 +1,11 @@
 import 'dart:convert';
+
 import 'package:binance_quant_ui/models/coin_report.dart';
 import 'package:http/http.dart' as http;
+
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
+import '../models/trade_record.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
@@ -18,6 +21,17 @@ class QuantApiService {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<TradeLedgerSummary> getTradeLedger({int limit = 50}) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/testnet/trades?limit=$limit'),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('فشل جلب سجل الصفقات والأرباح');
+    }
+    final data = jsonDecode(response.body) as JsonMap;
+    return TradeLedgerSummary.fromJson(data);
   }
 
   Future<CoinInspectionReport> inspectCoin({
@@ -88,9 +102,7 @@ class QuantApiService {
     }
     final data = jsonDecode(response.body) as JsonMap;
     final list = data['signals'] as List<dynamic>;
-    return list
-        .map((item) => SpotSignal.fromJson(item as JsonMap))
-        .toList();
+    return list.map((item) => SpotSignal.fromJson(item as JsonMap)).toList();
   }
 
   Future<JsonMap> runMarketScan({
@@ -128,8 +140,8 @@ class QuantApiService {
       'ai_model_loaded': data['ai_model_loaded'] as bool? ?? false,
       'applied_threshold_pct':
           (data['applied_threshold_pct'] as num?)?.toDouble() ??
-              minAiConfidence ??
-              42.0,
+          minAiConfidence ??
+          42.0,
       'signals': signals,
     };
   }
