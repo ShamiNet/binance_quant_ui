@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/coin_report.dart';
+import 'info_explain_box.dart';
 
 class CandlestickChartWidget extends StatefulWidget {
   final List<CandlePoint> candles;
@@ -50,6 +51,10 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildTopLegendAndHoverBar(activeCandle),
+        if (activeCandle.signal != 'HOLD') ...[
+          const SizedBox(height: 5),
+          _buildHoveredSignalExplanationBanner(activeCandle),
+        ],
         const SizedBox(height: 6),
         Expanded(
           child: LayoutBuilder(
@@ -91,6 +96,53 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     );
   }
 
+  Widget _buildHoveredSignalExplanationBanner(CandlePoint c) {
+    String title = '';
+    String desc = '';
+    Color color = Colors.cyanAccent;
+
+    if (c.signal == 'BUY') {
+      title = '▲ إشارة شراء كمي (${(c.aiProb * 100).toStringAsFixed(0)}%)';
+      desc = 'الفائدة: توافق نموذج AI مع الاتجاه فوق EMA20 دون تشبع قمة. الاستفادة: نقطة دخول مدروسة مع الالتزام بـ SL و TP1.';
+      color = const Color(0xFF00E676);
+    } else if (c.signal == 'FILTERED') {
+      title = '✕ حظر دخول عند القمة';
+      desc = 'الفائدة: رصد نظام حماية القمم تشبعاً أو مقاومة قريبة ومنع الشراء المتأخر. الاستفادة: تجنب الشراء وانتظار تصحيح السعر نحو EMA20.';
+      color = Colors.orangeAccent;
+    } else if (c.signal == 'BOTTOM') {
+      title = '◆ منطقة قاع ارتدادي (Bottom)';
+      desc = 'الفائدة: وصول السعر إلى منطقة دعم سفلي أو تشبع بيعي/انحراف إيجابي. الاستفادة: راقب تأكيد ارتداد الشمعة التالية وإجماع MTF قبل الشراء.';
+      color = const Color(0xFF00E5FF);
+    } else if (c.signal.startsWith('SELL')) {
+      title = '▼ إشارة خروج / جني أرباح (${c.signal})';
+      desc = 'الفائدة: تحقق الهدف TP أو كسر وقف الخسارة/ضعف الزخم. الاستفادة: تأمين الأرباح المحققة أو حماية رأس المال.';
+      color = const Color(0xFFFF5252);
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lightbulb_outline, color: color, size: 15),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '$title — $desc',
+              style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTopLegendAndHoverBar(CandlePoint candle) {
     final aiPct = (candle.aiProb * 100.0).clamp(0.0, 100.0);
     final isBull = candle.close >= candle.open;
@@ -105,7 +157,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     }
 
     return Wrap(
-      spacing: 12,
+      spacing: 10,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
@@ -121,45 +173,104 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
             fontSize: 11,
           ),
         ),
-        Text(
-          'RSI: ${candle.rsi.toStringAsFixed(1)}',
-          style: const TextStyle(color: Colors.cyanAccent, fontSize: 11),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          decoration: BoxDecoration(
-            color: aiColor.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: aiColor.withValues(alpha: 0.6)),
-          ),
+        InfoExplainBox(
+          title: 'مؤشر القوة النسبية RSI (14)',
+          benefit: 'يقيس سرعة وحجم تغير السعر لكشف التشبع الشرائي (>70) والبيعي (<30).',
+          howToUse: 'القيم بين 48 و 68 مثالية لصعود صحي، وتحت 35 تشير لاقتراب قاع ارتدادي.',
+          accentColor: Colors.cyanAccent,
           child: Text(
-            'ثقة AI: ${aiPct.toStringAsFixed(1)}%',
-            style: TextStyle(
-              color: aiColor,
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
+            'RSI: ${candle.rsi.toStringAsFixed(1)}',
+            style: const TextStyle(color: Colors.cyanAccent, fontSize: 11),
+          ),
+        ),
+        InfoExplainBox(
+          title: 'نسبة ثقة الذكاء الاصطناعي (AI %)',
+          benefit: 'احتمالية صعود السعر خلال الشموع القادمة وفق نموذج LightGBM المدرب.',
+          howToUse: 'كلما تجاوزت النسبة العتبة المحددة مع إجماع الفريمات زادت جودة الصفقة.',
+          accentColor: aiColor,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: aiColor.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: aiColor.withValues(alpha: 0.6)),
+            ),
+            child: Text(
+              'ثقة AI: ${aiPct.toStringAsFixed(1)}%',
+              style: TextStyle(
+                color: aiColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 11,
+              ),
             ),
           ),
         ),
-        _legendDot('EMA 20', const Color(0xFF29B6F6)),
-        _legendDot('EMA 50', const Color(0xFFFFA726)),
-        _legendDot('خريطة AI الحرارية', const Color(0xFF00E676)),
+        InfoExplainBox(
+          title: 'المتوسط السريع EMA 20',
+          benefit: 'يتتبع الاتجاه قصير المدى للأسعار ويعمل كدعم متحرك في الصعود.',
+          howToUse: 'بقاء السعر فوق EMA 20 يؤكد استمرار الزخم الإيجابي.',
+          accentColor: const Color(0xFF29B6F6),
+          child: _legendDot('EMA 20', const Color(0xFF29B6F6)),
+        ),
+        InfoExplainBox(
+          title: 'المتوسط المتوسط EMA 50',
+          benefit: 'يحدد الاتجاه العام متوسط المدى ويفصل بين المسار الصاعد والهابط.',
+          howToUse: 'تقاطع EMA 20 فوق EMA 50 يعطي تأكيداً هيكلياً للاتجاه الصاعد.',
+          accentColor: const Color(0xFFFFA726),
+          child: _legendDot('EMA 50', const Color(0xFFFFA726)),
+        ),
+        InfoExplainBox(
+          title: 'رمز القاع (◆ قاع)',
+          benefit: 'يرصد مناطق الدعم السفلي والتشبع البيعي والانحراف الإيجابي.',
+          howToUse: 'يدل على منطقة ارتداد محتملة؛ انتظر شمعة تأكيد خضراء قبل الشراء.',
+          accentColor: const Color(0xFF00E5FF),
+          child: _legendDot('◆ قاع', const Color(0xFF00E5FF)),
+        ),
+        InfoExplainBox(
+          title: 'رمز القمة المحظورة (✕ قمة)',
+          benefit: 'يحذرك من الشراء في مناطق المقاومة والتشبع الشرائي المفرط.',
+          howToUse: 'تجنب الدخول الفوري عند ظهور هذا الرمز وانتظر هدوء السعر.',
+          accentColor: Colors.orangeAccent,
+          child: _legendDot('✕ قمة', Colors.orangeAccent),
+        ),
+        InfoExplainBox(
+          title: 'الخريطة الحرارية لثقة AI',
+          benefit: 'شريط بصري أسفل الشموع يوضح تطور ثقة الذكاء الاصطناعي عبر الزمن.',
+          howToUse: 'الأعمدة الخضراء الطويلة تعني زخماً صاعداً متواصلاً، والزرقاء تعني ضعف الزخم.',
+          accentColor: const Color(0xFF00E676),
+          child: _legendDot('خريطة AI الحرارية', const Color(0xFF00E676)),
+        ),
       ],
     );
   }
 
   Widget _legendDot(String text, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(color: Colors.white54, fontSize: 10)),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -205,7 +316,6 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
     final double heatmapTop = candleAreaHeight + sectionGap;
     final double timeAxisTop = heatmapTop + heatmapHeight + 4.0;
 
-    // حساب النطاق السعري للشموع والمتوسطات والمستويات القريبة
     double minPrice = double.infinity;
     double maxPrice = -double.infinity;
 
@@ -245,7 +355,7 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
       return candleAreaHeight - (ratio * candleAreaHeight);
     }
 
-    // 1. رسم الشبكة الأفقية ومحور الأسعار الجانبي
+    // 1. الشبكة الأفقية ومحور الأسعار الجانبي
     final gridPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.06)
       ..strokeWidth = 1.0;
@@ -265,13 +375,13 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
       );
     }
 
-    // 2. رسم مستويات الدخول ووقف الخسارة والأهداف
+    // 2. مستويات الدخول ووقف الخسارة والأهداف
     _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(entryPrice), entryPrice, 'Entry', Colors.blueAccent);
     _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(stopLoss), stopLoss, 'SL', Colors.redAccent);
     _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(takeProfit1), takeProfit1, 'TP1', Colors.greenAccent);
     _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(takeProfit2), takeProfit2, 'TP2', Colors.tealAccent);
 
-    // 3. رسم الشموع اليابانية ومنحنيات EMA 20 / EMA 50
+    // 3. الشموع اليابانية ومنحنيات EMA 20 / EMA 50 والشارات (BUY / SELL / قمة / قاع)
     final stepX = chartWidth / candles.length;
     final bodyWidth = math.max(2.2, stepX * 0.62);
 
@@ -327,7 +437,7 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
         }
       }
 
-      // شارات الإشارات (BUY / SELL / FILTERED)
+      // شارات الإشارات: BUY / SELL / قمة / قاع
       if (c.signal == 'BUY') {
         final pctLabel = '${(c.aiProb * 100).toStringAsFixed(0)}%';
         _drawSignalBadge(
@@ -335,6 +445,14 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
           Offset(centerX, math.min(candleAreaHeight - 16, lowY + 12)),
           '▲ $pctLabel',
           const Color(0xFF00C853),
+          Colors.black,
+        );
+      } else if (c.signal == 'BOTTOM') {
+        _drawSignalBadge(
+          canvas,
+          Offset(centerX, math.min(candleAreaHeight - 16, lowY + 12)),
+          '◆ قاع',
+          const Color(0xFF00E5FF),
           Colors.black,
         );
       } else if (c.signal.startsWith('SELL')) {
@@ -379,7 +497,7 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
       );
     }
 
-    // 4. المرحلة الرابعة: رسم الخريطة الحرارية لثقة الذكاء الاصطناعي (AI Confidence Heatmap)
+    // 4. الخريطة الحرارية لثقة الذكاء الاصطناعي
     final heatmapBgRect = Rect.fromLTWH(0, heatmapTop, chartWidth, heatmapHeight);
     canvas.drawRRect(
       RRect.fromRectAndRadius(heatmapBgRect, const Radius.circular(4)),
@@ -393,7 +511,6 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
       final prob = c.aiProb.clamp(0.0, 1.0);
       final heatColor = _aiConfidenceToHeatColor(prob, c.signal);
 
-      // ارتفاع العمود الحراري يتناسب طردياً مع ثقة الذكاء الاصطناعي
       final barHeight = math.max(4.0, heatmapHeight * prob);
       final cellRect = Rect.fromLTWH(
         left + 0.4,
@@ -412,7 +529,7 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
       fontSize: 10,
     );
 
-    // 5. رسم محور التوقيت السفلي
+    // 5. محور التوقيت السفلي
     final int labelStep = math.max(1, candles.length ~/ 6);
     for (int i = 0; i < candles.length; i += labelStep) {
       final centerX = (i * stepX) + (stepX / 2.0);
@@ -425,7 +542,7 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
       );
     }
 
-    // 6. رسم مؤشر تمرير الماوس (Crosshair)
+    // 6. خط التتبع اللحظي Crosshair
     if (hoveredIndex != null &&
         hoveredIndex! >= 0 &&
         hoveredIndex! < candles.length) {
@@ -449,6 +566,9 @@ class _CandlestickAndHeatmapPainter extends CustomPainter {
   Color _aiConfidenceToHeatColor(double prob, String signal) {
     if (signal == 'FILTERED') {
       return Colors.deepOrangeAccent.withValues(alpha: 0.9);
+    }
+    if (signal == 'BOTTOM') {
+      return const Color(0xFF00E5FF).withValues(alpha: 0.9);
     }
     if (prob >= 0.70) {
       return const Color(0xFF00E676);
