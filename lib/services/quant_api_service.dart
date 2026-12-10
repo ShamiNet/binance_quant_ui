@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/coin_report.dart';
@@ -9,7 +9,7 @@ import '../models/trade_record.dart';
 class QuantApiService {
   final String baseUrl;
 
-  QuantApiService({this.baseUrl = 'http://127.0.0.1:8555'});
+  QuantApiService({this.baseUrl = 'http://72.60.80.201:8555'});
 
   Future<bool> checkHealth() async {
     try {
@@ -52,7 +52,7 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل بدء تدريب النموذج');
+      throw Exception(data['detail'] ?? 'ظپط´ظ„ ط¨ط¯ط، طھط¯ط±ظٹط¨ ط§ظ„ظ†ظ…ظˆط°ط¬');
     }
     return data;
   }
@@ -86,7 +86,7 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل فحص العملة');
+      throw Exception(data['detail'] ?? 'ظپط´ظ„ ظپط­طµ ط§ظ„ط¹ظ…ظ„ط©');
     }
     return CoinInspectionReport.fromJson(data);
   }
@@ -112,7 +112,7 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل تشغيل الماسح الفوري');
+      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھط´ط؛ظٹظ„ ط§ظ„ظ…ط§ط³ط­ ط§ظ„ظپظˆط±ظٹ');
     }
 
     final rawList = (data['signals'] as List<dynamic>?) ?? [];
@@ -146,7 +146,7 @@ class QuantApiService {
         .timeout(const Duration(seconds: 10));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'تعذر قراءة الرصيد');
+      throw Exception(data['detail'] ?? 'طھط¹ط°ط± ظ‚ط±ط§ط،ط© ط§ظ„ط±طµظٹط¯');
     }
     return (data['usdt_available'] as num?)?.toDouble() ?? 0.0;
   }
@@ -157,7 +157,7 @@ class QuantApiService {
         .timeout(const Duration(seconds: 15));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'تعذر جلب المحفظة');
+      throw Exception(data['detail'] ?? 'طھط¹ط°ط± ط¬ظ„ط¨ ط§ظ„ظ…ط­ظپط¸ط©');
     }
     return PortfolioSummary.fromJson(data);
   }
@@ -168,7 +168,7 @@ class QuantApiService {
         .timeout(const Duration(seconds: 10));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'تعذر جلب سجل الصفقات');
+      throw Exception(data['detail'] ?? 'طھط¹ط°ط± ط¬ظ„ط¨ ط³ط¬ظ„ ط§ظ„طµظپظ‚ط§طھ');
     }
     return TradeLedgerSummary.fromJson(data);
   }
@@ -191,7 +191,7 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل تنفيذ أمر الشراء');
+      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھظ†ظپظٹط° ط£ظ…ط± ط§ظ„ط´ط±ط§ط،');
     }
     return data;
   }
@@ -214,7 +214,7 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل تنفيذ أمر البيع');
+      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھظ†ظپظٹط° ط£ظ…ط± ط§ظ„ط¨ظٹط¹');
     }
     return data;
   }
@@ -240,7 +240,7 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل حساب حجم المركز');
+      throw Exception(data['detail'] ?? 'ظپط´ظ„ ط­ط³ط§ط¨ ط­ط¬ظ… ط§ظ„ظ…ط±ظƒط²');
     }
     return data;
   }
@@ -286,7 +286,7 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل تسجيل الصفقة في المراقب');
+      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھط³ط¬ظٹظ„ ط§ظ„طµظپظ‚ط© ظپظٹ ط§ظ„ظ…ط±ط§ظ‚ط¨');
     }
     return data;
   }
