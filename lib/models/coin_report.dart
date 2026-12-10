@@ -1,65 +1,209 @@
-import 'spot_signal.dart';
-
 class CandlePoint {
+  final int timestamp;
   final String time;
   final double open;
   final double high;
   final double low;
   final double close;
-  final double? ema20;
-  final double? ema50;
-  final double? aiProb;
-  final String? signal; // BUY | SELL | SELL_TP | SELL_SL
+  final double volume;
+  final double ema20;
+  final double ema50;
+  final double rsi;
+  final double aiProb;
+  final String signal;
 
   CandlePoint({
+    required this.timestamp,
     required this.time,
     required this.open,
     required this.high,
     required this.low,
     required this.close,
-    this.ema20,
-    this.ema50,
-    this.aiProb,
-    this.signal,
+    required this.volume,
+    required this.ema20,
+    required this.ema50,
+    required this.rsi,
+    required this.aiProb,
+    required this.signal,
   });
 
   factory CandlePoint.fromJson(Map<String, dynamic> json) {
     return CandlePoint(
-      time: json['time'] as String,
-      open: (json['open'] as num).toDouble(),
-      high: (json['high'] as num).toDouble(),
-      low: (json['low'] as num).toDouble(),
-      close: (json['close'] as num).toDouble(),
-      ema20: (json['ema_20'] as num?)?.toDouble(),
-      ema50: (json['ema_50'] as num?)?.toDouble(),
-      aiProb: (json['ai_prob'] as num?)?.toDouble(),
-      signal: json['signal'] as String?,
+      timestamp: (json['timestamp'] ?? 0) is int
+          ? json['timestamp']
+          : int.tryParse(json['timestamp'].toString()) ?? 0,
+      time: (json['time'] ?? '').toString(),
+      open: _toDouble(json['open']),
+      high: _toDouble(json['high']),
+      low: _toDouble(json['low']),
+      close: _toDouble(json['close']),
+      volume: _toDouble(json['volume']),
+      ema20: _toDouble(json['ema20']),
+      ema50: _toDouble(json['ema50']),
+      rsi: _toDouble(json['rsi'], fallback: 50.0),
+      aiProb: _toDouble(json['ai_prob'], fallback: 0.5),
+      signal: (json['signal'] ?? 'HOLD').toString(),
     );
   }
 }
 
 class CoinBacktestSummary {
   final int totalTrades;
-  final int wins;
-  final int losses;
-  final double winRatePct;
-  final double netReturnPct;
+  final double winRate;
+  final double netPnlPct;
+  final int filteredTops;
 
   CoinBacktestSummary({
     required this.totalTrades,
-    required this.wins,
-    required this.losses,
-    required this.winRatePct,
-    required this.netReturnPct,
+    required this.winRate,
+    required this.netPnlPct,
+    required this.filteredTops,
   });
 
   factory CoinBacktestSummary.fromJson(Map<String, dynamic> json) {
     return CoinBacktestSummary(
-      totalTrades: (json['total_trades'] as num?)?.toInt() ?? 0,
-      wins: (json['wins'] as num?)?.toInt() ?? 0,
-      losses: (json['losses'] as num?)?.toInt() ?? 0,
-      winRatePct: (json['win_rate_pct'] as num?)?.toDouble() ?? 0.0,
-      netReturnPct: (json['net_return_pct'] as num?)?.toDouble() ?? 0.0,
+      totalTrades: (json['total_trades'] ?? 0) is int
+          ? json['total_trades']
+          : int.tryParse(json['total_trades'].toString()) ?? 0,
+      winRate: _toDouble(json['win_rate']),
+      netPnlPct: _toDouble(json['net_pnl_pct']),
+      filteredTops: (json['filtered_tops'] ?? 0) is int
+          ? json['filtered_tops']
+          : int.tryParse(json['filtered_tops'].toString()) ?? 0,
+    );
+  }
+}
+
+class MtfFrameItem {
+  final String timeframe;
+  final String bias;
+  final double score;
+  final double rsi;
+  final bool aboveEma20;
+  final bool emaAligned;
+
+  MtfFrameItem({
+    required this.timeframe,
+    required this.bias,
+    required this.score,
+    required this.rsi,
+    required this.aboveEma20,
+    required this.emaAligned,
+  });
+
+  factory MtfFrameItem.fromJson(String tf, Map<String, dynamic> json) {
+    return MtfFrameItem(
+      timeframe: (json['timeframe'] ?? tf).toString(),
+      bias: (json['bias'] ?? 'NEUTRAL').toString(),
+      score: _toDouble(json['score'], fallback: 50.0),
+      rsi: _toDouble(json['rsi'], fallback: 50.0),
+      aboveEma20: json['above_ema20'] == true,
+      emaAligned: json['ema_aligned'] == true,
+    );
+  }
+}
+
+class MtfConsensusData {
+  final double consensusPct;
+  final String overallBias;
+  final String summaryAr;
+  final int bullishFrames;
+  final int bearishFrames;
+  final Map<String, MtfFrameItem> frames;
+
+  MtfConsensusData({
+    required this.consensusPct,
+    required this.overallBias,
+    required this.summaryAr,
+    required this.bullishFrames,
+    required this.bearishFrames,
+    required this.frames,
+  });
+
+  factory MtfConsensusData.fromJson(Map<String, dynamic> json) {
+    final Map<String, MtfFrameItem> parsedFrames = {};
+    final rawFrames = json['frames'];
+    if (rawFrames is Map) {
+      rawFrames.forEach((key, val) {
+        if (val is Map) {
+          parsedFrames[key.toString()] = MtfFrameItem.fromJson(
+            key.toString(),
+            Map<String, dynamic>.from(val),
+          );
+        }
+      });
+    }
+
+    return MtfConsensusData(
+      consensusPct: _toDouble(json['mtf_consensus_pct'], fallback: 50.0),
+      overallBias: (json['overall_bias'] ?? 'MIXED').toString(),
+      summaryAr: (json['summary_ar'] ?? 'تباين بين الفريمات').toString(),
+      bullishFrames: (json['bullish_frames'] ?? 0) is int
+          ? json['bullish_frames']
+          : int.tryParse(json['bullish_frames'].toString()) ?? 0,
+      bearishFrames: (json['bearish_frames'] ?? 0) is int
+          ? json['bearish_frames']
+          : int.tryParse(json['bearish_frames'].toString()) ?? 0,
+      frames: parsedFrames,
+    );
+  }
+}
+
+class OrderFlowData {
+  final double bidUsdt;
+  final double askUsdt;
+  final double bidSharePct;
+  final double askSharePct;
+  final double bidAskRatio;
+  final double imbalancePct;
+  final double spreadPct;
+  final double bidWallPrice;
+  final double bidWallUsdt;
+  final double askWallPrice;
+  final double askWallUsdt;
+  final double netDeltaUsdt;
+  final double lastCandleDeltaUsdt;
+  final double volumeDeltaPct;
+  final String flowBias;
+  final String flowLabelAr;
+
+  OrderFlowData({
+    required this.bidUsdt,
+    required this.askUsdt,
+    required this.bidSharePct,
+    required this.askSharePct,
+    required this.bidAskRatio,
+    required this.imbalancePct,
+    required this.spreadPct,
+    required this.bidWallPrice,
+    required this.bidWallUsdt,
+    required this.askWallPrice,
+    required this.askWallUsdt,
+    required this.netDeltaUsdt,
+    required this.lastCandleDeltaUsdt,
+    required this.volumeDeltaPct,
+    required this.flowBias,
+    required this.flowLabelAr,
+  });
+
+  factory OrderFlowData.fromJson(Map<String, dynamic> json) {
+    return OrderFlowData(
+      bidUsdt: _toDouble(json['bid_usdt']),
+      askUsdt: _toDouble(json['ask_usdt']),
+      bidSharePct: _toDouble(json['bid_share_pct'], fallback: 50.0),
+      askSharePct: _toDouble(json['ask_share_pct'], fallback: 50.0),
+      bidAskRatio: _toDouble(json['bid_ask_ratio'], fallback: 1.0),
+      imbalancePct: _toDouble(json['imbalance_pct']),
+      spreadPct: _toDouble(json['spread_pct']),
+      bidWallPrice: _toDouble(json['bid_wall_price']),
+      bidWallUsdt: _toDouble(json['bid_wall_usdt']),
+      askWallPrice: _toDouble(json['ask_wall_price']),
+      askWallUsdt: _toDouble(json['ask_wall_usdt']),
+      netDeltaUsdt: _toDouble(json['net_delta_usdt']),
+      lastCandleDeltaUsdt: _toDouble(json['last_candle_delta_usdt']),
+      volumeDeltaPct: _toDouble(json['volume_delta_pct']),
+      flowBias: (json['flow_bias'] ?? 'BALANCED').toString(),
+      flowLabelAr: (json['flow_label_ar'] ?? 'توازن في السيولة').toString(),
     );
   }
 }
@@ -67,98 +211,96 @@ class CoinBacktestSummary {
 class CoinInspectionReport {
   final String symbol;
   final String timeframe;
-  final double livePrice;
+  final double price;
+  final String signal;
+  final double aiConfidence;
+  final double aiThreshold;
+  final bool modelLoaded;
   final double entryPrice;
   final double stopLoss;
   final double takeProfit1;
   final double takeProfit2;
-  final double riskPct;
-  final double rewardPct;
-  final double rsi14;
-  final double adx14;
-  final double volumeRatio;
-  final double? aiConfidencePct;
-  final double optimalThresholdPct;
-  final String verdictCode;
-  final String verdictTitle;
-  final String verdictSummary;
-  final bool isValidEntry;
-  final List<String> passedChecks;
-  final List<String> failedChecks;
+  final Map<String, dynamic> indicators;
+  final Map<String, dynamic> expertFilters;
   final CoinBacktestSummary backtest;
   final List<CandlePoint> candles;
+  final MtfConsensusData mtfConsensus;
+  final OrderFlowData orderFlow;
 
   CoinInspectionReport({
     required this.symbol,
     required this.timeframe,
-    required this.livePrice,
+    required this.price,
+    required this.signal,
+    required this.aiConfidence,
+    required this.aiThreshold,
+    required this.modelLoaded,
     required this.entryPrice,
     required this.stopLoss,
     required this.takeProfit1,
     required this.takeProfit2,
-    required this.riskPct,
-    required this.rewardPct,
-    required this.rsi14,
-    required this.adx14,
-    required this.volumeRatio,
-    required this.aiConfidencePct,
-    required this.optimalThresholdPct,
-    required this.verdictCode,
-    required this.verdictTitle,
-    required this.verdictSummary,
-    required this.isValidEntry,
-    required this.passedChecks,
-    required this.failedChecks,
+    required this.indicators,
+    required this.expertFilters,
     required this.backtest,
     required this.candles,
+    required this.mtfConsensus,
+    required this.orderFlow,
   });
 
   factory CoinInspectionReport.fromJson(Map<String, dynamic> json) {
-    return CoinInspectionReport(
-      symbol: json['symbol'] as String,
-      timeframe: json['timeframe'] as String,
-      livePrice: (json['live_price'] as num).toDouble(),
-      entryPrice: (json['entry_price'] as num).toDouble(),
-      stopLoss: (json['stop_loss'] as num).toDouble(),
-      takeProfit1: (json['take_profit_1'] as num).toDouble(),
-      takeProfit2: (json['take_profit_2'] as num).toDouble(),
-      riskPct: (json['risk_pct'] as num).toDouble(),
-      rewardPct: (json['reward_pct'] as num).toDouble(),
-      rsi14: (json['rsi_14'] as num).toDouble(),
-      adx14: (json['adx_14'] as num).toDouble(),
-      volumeRatio: (json['volume_ratio'] as num).toDouble(),
-      aiConfidencePct: (json['ai_confidence_pct'] as num?)?.toDouble(),
-      optimalThresholdPct: (json['optimal_threshold_pct'] as num).toDouble(),
-      verdictCode: json['verdict_code'] as String,
-      verdictTitle: json['verdict_title'] as String,
-      verdictSummary: json['verdict_summary'] as String,
-      isValidEntry: json['is_valid_entry'] as bool? ?? false,
-      passedChecks: List<String>.from(json['passed_checks'] ?? const []),
-      failedChecks: List<String>.from(json['failed_checks'] ?? const []),
-      backtest: CoinBacktestSummary.fromJson(
-        (json['backtest'] as Map<String, dynamic>?) ?? const {},
-      ),
-      candles: ((json['candles'] as List<dynamic>?) ?? const [])
-          .map((e) => CandlePoint.fromJson(e as Map<String, dynamic>))
-          .toList(),
-    );
-  }
+    final Map<String, dynamic> indMap = json['indicators'] is Map
+        ? Map<String, dynamic>.from(json['indicators'])
+        : <String, dynamic>{};
 
-  SpotSignal toSpotSignal() {
-    return SpotSignal(
-      symbol: symbol,
-      timeframe: timeframe,
-      candleTime: DateTime.now().toUtc().toIso8601String(),
-      entryPrice: livePrice,
-      stopLoss: stopLoss,
-      takeProfit1: takeProfit1,
-      takeProfit2: takeProfit2,
-      riskPct: riskPct,
-      rewardPct: rewardPct,
-      rsi14: rsi14,
-      volumeRatio: volumeRatio,
-      aiConfidencePct: aiConfidencePct,
-      reasons: passedChecks,
+    final Map<String, dynamic> filtersMap = json['expert_filters'] is Map
+        ? Map<String, dynamic>.from(json['expert_filters'])
+        : <String, dynamic>{};
+
+    final Map<String, dynamic> btMap = json['backtest'] is Map
+        ? Map<String, dynamic>.from(json['backtest'])
+        : <String, dynamic>{};
+
+    final List<CandlePoint> parsedCandles = [];
+    if (json['candles'] is List) {
+      for (final item in json['candles']) {
+        if (item is Map) {
+          parsedCandles.add(CandlePoint.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+
+    final Map<String, dynamic> mtfRaw = filtersMap['mtf_consensus'] is Map
+        ? Map<String, dynamic>.from(filtersMap['mtf_consensus'])
+        : <String, dynamic>{};
+
+    final Map<String, dynamic> flowRaw = filtersMap['order_flow'] is Map
+        ? Map<String, dynamic>.from(filtersMap['order_flow'])
+        : <String, dynamic>{};
+
+    return CoinInspectionReport(
+      symbol: (json['symbol'] ?? 'BTC/USDT').toString(),
+      timeframe: (json['timeframe'] ?? '1h').toString(),
+      price: _toDouble(json['price']),
+      signal: (json['signal'] ?? 'HOLD').toString(),
+      aiConfidence: _toDouble(json['ai_confidence']),
+      aiThreshold: _toDouble(json['ai_threshold'], fallback: 62.0),
+      modelLoaded: json['model_loaded'] == true,
+      entryPrice: _toDouble(json['entry_price']),
+      stopLoss: _toDouble(json['stop_loss']),
+      takeProfit1: _toDouble(json['take_profit_1']),
+      takeProfit2: _toDouble(json['take_profit_2']),
+      indicators: indMap,
+      expertFilters: filtersMap,
+      backtest: CoinBacktestSummary.fromJson(btMap),
+      candles: parsedCandles,
+      mtfConsensus: MtfConsensusData.fromJson(mtfRaw),
+      orderFlow: OrderFlowData.fromJson(flowRaw),
     );
   }
+}
+
+double _toDouble(dynamic value, {double fallback = 0.0}) {
+  if (value == null) return fallback;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString()) ?? fallback;
 }

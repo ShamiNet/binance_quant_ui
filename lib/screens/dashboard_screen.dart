@@ -25,6 +25,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoadingBalance = false;
   bool _isLoadingPortfolio = false;
   bool _isScanning = false;
+  bool _isTrainingAi = false;
   bool _aiModelLoaded = false;
 
   String _selectedTimeframe = '1h';
@@ -186,6 +187,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _trainCurrentTimeframeModel() async {
+    if (_selectedTimeframe.endsWith('s')) {
+      setState(() {
+        _statusMessage = 'اختر فريم 1m أو 15m أو 1h أولاً لتدريب نموذج الذكاء الاصطناعي عليه.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isTrainingAi = true;
+      _statusMessage = 'بدء تدريب نموذج LightGBM على فريم $_selectedTimeframe (3555 شمعة)...';
+    });
+
+    try {
+      await _api.startAiTraining(timeframe: _selectedTimeframe, limit: 3555);
+      while (mounted) {
+        await Future.delayed(const Duration(seconds: 3));
+        final st = await _api.getAiTrainingStatus();
+        if (!mounted) return;
+        final running = st['is_training'] as bool? ?? false;
+        final msg = st['message'] as String? ?? '';
+        setState(() => _statusMessage = msg);
+        if (!running) {
+          setState(() => _isTrainingAi = false);
+          if (st['status'] == 'completed') {
+            if (_useAutoThreshold) {
+              await _syncOptimalThreshold(_selectedTimeframe);
+            }
+            await _runCoinInspection();
+          }
+          break;
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isTrainingAi = false;
+        _statusMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
   Future<void> _runCoinInspection([String? customSymbol, bool silent = false]) async {
     final target = (customSymbol ?? _inspectSymbolController.text).trim();
     if (target.isEmpty) return;
@@ -344,11 +387,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       isAutoRefresh: _isAutoRefreshCoin,
                       lastUpdatedAt: _lastCoinUpdateAt,
                       isInspecting: _isInspectingCoin,
+                      isTrainingAi: _isTrainingAi,
                       isServerOnline: _isServerOnline,
                       report: _coinReport,
                       errorMessage: _inspectError,
                       onTimeframeChanged: _onChartTimeframeChanged,
                       onAutoRefreshChanged: _onAutoRefreshChanged,
+                      onTrainAiPressed: _trainCurrentTimeframeModel,
                       onInspectPressed: ([sym]) => _runCoinInspection(sym),
                       onBuyPressed: (sig) => showBuyConfirmationDialog(
                         context: context,

@@ -41,6 +41,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     final sellCount = widget.candles
         .where((c) => c.signal != null && c.signal!.startsWith('SELL'))
         .length;
+    final filteredCount = widget.candles.where((c) => c.signal == 'FILTERED').length;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -71,6 +72,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
               ),
               _markerLegend(const Color(0xFF00E676), '▲ BUY ($buyCount)'),
               _markerLegend(Colors.orangeAccent, '▼ SELL / TP ($sellCount)'),
+              _markerLegend(Colors.white54, '✕ مصفّاة عند القمة ($filteredCount)'),
               _legendDot(const Color(0xFF29B6F6), 'EMA 20'),
               _legendDot(const Color(0xFFFFA726), 'EMA 50'),
             ],
@@ -308,7 +310,7 @@ class _CandlestickPainter extends CustomPainter {
       );
     }
 
-    // رسم علامات الشراء (BUY) والبيع (SELL) المتوافقة مع AI فوق/تحت الشموع
+    // رسم علامات الشراء (BUY) والبيع (SELL) والمصفّاة عند القمة (FILTERED)
     for (int i = 0; i < candles.length; i++) {
       final c = candles[i];
       if (c.signal == null) continue;
@@ -320,6 +322,15 @@ class _CandlestickPainter extends CustomPainter {
       } else if (c.signal!.startsWith('SELL')) {
         final highY = priceToY(c.high);
         _drawSellMarker(canvas, centerX, highY - 4, c.signal!);
+      } else if (c.signal == 'FILTERED') {
+        final highY = priceToY(c.high);
+        _drawBadge(
+          canvas,
+          '✕ قمة',
+          Offset(centerX, highY - 18),
+          Colors.blueGrey.shade700,
+          Colors.white,
+        );
       }
     }
 

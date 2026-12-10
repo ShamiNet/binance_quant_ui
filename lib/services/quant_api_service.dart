@@ -33,6 +33,7 @@ class QuantApiService {
     final data = jsonDecode(response.body) as JsonMap;
     return TradeLedgerSummary.fromJson(data);
   }
+  
 
   Future<CoinInspectionReport> inspectCoin({
     required String symbol,
@@ -165,6 +166,29 @@ class QuantApiService {
       throw Exception(data['detail'] ?? 'فشل تنفيذ أمر الشراء');
     }
     return data;
+  }
+
+   Future<void> startAiTraining({
+    required String timeframe,
+    int limit = 3555,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/ai/train'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'timeframe': timeframe, 'limit': limit}),
+    );
+    if (response.statusCode != 200) {
+      final err = jsonDecode(response.body) as Map<String, dynamic>;
+      throw Exception(err['detail'] ?? 'فشل بدء تدريب النموذج');
+    }
+  }
+
+  Future<dynamic> getAiTrainingStatus() async {
+    final response = await http.get(Uri.parse('$baseUrl/ai/train/status'));
+    if (response.statusCode != 200) {
+      throw Exception('تعذر قراءة حالة التدريب');
+    }
+    return jsonDecode(response.body);
   }
 
   Future<JsonMap> executeTestnetSell({
