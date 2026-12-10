@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/coin_report.dart';
 import '../models/spot_signal.dart';
@@ -81,19 +82,26 @@ class CoinInspectionTabView extends StatelessWidget {
   }
 
   SpotSignal _toSpotSignal(CoinInspectionReport r) {
+    final entry = r.entryPrice > 0 ? r.entryPrice : r.price;
+    final sl = r.stopLoss > 0 ? r.stopLoss : entry * 0.985;
+    final tp1 = r.takeProfit1 > 0 ? r.takeProfit1 : entry * 1.025;
+    final tp2 = r.takeProfit2 > 0 ? r.takeProfit2 : entry * 1.045;
+
     return SpotSignal.fromJson({
       'symbol': r.symbol,
       'timeframe': r.timeframe,
-      'price': r.price,
-      'signal': r.signal == 'HOLD' ? 'BUY' : r.signal,
-      'ai_confidence': r.aiConfidence,
-      'entry_price': r.entryPrice > 0 ? r.entryPrice : r.price,
-      'stop_loss': r.stopLoss,
-      'take_profit_1': r.takeProfit1,
-      'take_profit_2': r.takeProfit2,
-      'rsi': r.indicators['rsi'] ?? 50.0,
-      'volume_ratio': r.indicators['vol_ratio'] ?? 1.0,
-      'timestamp': DateTime.now().toIso8601String(),
+      'candle_time': r.candles.isNotEmpty ? r.candles.last.time : 'الآن',
+      'entry_price': entry,
+      'stop_loss': sl,
+      'take_profit_1': tp1,
+      'take_profit_2': tp2,
+      'rsi_14': (r.indicators['rsi'] as num?)?.toDouble() ?? 50.0,
+      'volume_ratio': (r.indicators['vol_ratio'] as num?)?.toDouble() ?? 1.0,
+      'ai_confidence_pct': r.aiConfidence,
+      'reasons': [
+        'فحص مباشر على فريم ${r.timeframe}',
+        'إجماع الفريمات MTF: ${r.mtfConsensus.consensusPct.toStringAsFixed(1)}%',
+      ],
     });
   }
 
@@ -135,7 +143,7 @@ class CoinInspectionTabView extends StatelessWidget {
             _buildMtfConsensusBar(currentReport.mtfConsensus),
             const SizedBox(height: 10),
             Container(
-              height: 360,
+              height: 415,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: const Color(0xFF131722),
@@ -251,7 +259,7 @@ class CoinInspectionTabView extends StatelessWidget {
                 children: [
                   Switch(
                     value: isAutoRefresh,
-                    activeColor: const Color(0xFF00E676),
+                    activeThumbColor: const Color(0xFF00E676),
                     onChanged: onAutoRefreshChanged,
                   ),
                   Text(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
@@ -7,137 +8,346 @@ Future<void> showBuyConfirmationDialog({
   required BuildContext context,
   required QuantApiService api,
   required SpotSignal signal,
-  required Future<void> Function() onOrderSuccess,
+  required VoidCallback onOrderSuccess,
 }) async {
-  final amountController = TextEditingController(text: '55');
-  bool isExecuting = false;
+  final amountController = TextEditingController(text: '100.0');
+  double selectedRiskPct = 1.5;
+  double? availableUsdt;
+  double? recommendedUsdt;
+  double? actualRiskUsdt;
+  bool isCalculatingSize = true;
+  bool isSubmitting = false;
+  bool enableBreakEven = true;
+  bool enableTrailingStop = true;
+  const double trailingPct = 1.2;
+  String? errorMsg;
+
+  Future<void> fetchSizing(StateSetter setState) async {
+    setState(() {
+      isCalculatingSize = true;
+      errorMsg = null;
+    });
+    try {
+      final entry = signal.entryPrice;
+      final sl = signal.stopLoss > 0 && signal.stopLoss < entry
+          ? signal.stopLoss
+          : entry * 0.985;
+      final sizing = await api.calculatePositionSize(
+        symbol: signal.symbol,
+        entryPrice: entry,
+        stopLoss: sl,
+        riskPct: selectedRiskPct,
+      );
+      availableUsdt = (sizing['account_balance_usdt'] as num?)?.toDouble();
+      recommendedUsdt = (sizing['recommended_usdt'] as num?)?.toDouble();
+      actualRiskUsdt = (sizing['actual_risk_usdt'] as num?)?.toDouble();
+      if (recommendedUsdt != null && recommendedUsdt! > 0) {
+        amountController.text = recommendedUsdt!.toStringAsFixed(2);
+      }
+    } catch (_) {
+      // في حال تعذر الحساب نحتفظ بالقيمة اليدوية
+    } finally {
+      setState(() => isCalculatingSize = false);
+    }
+  }
+
+  bool initialized = false;
 
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) {
       return StatefulBuilder(
-        builder: (context, setDialogState) {
+        builder: (context, setState) {
+          if (!initialized) {
+            initialized = true;
+            Future.microtask(() => fetchSizing(setState));
+          }
+
+          final entry = signal.entryPrice;
+          final sl = signal.stopLoss > 0 ? signal.stopLoss : entry * 0.985;
+          final tp1 = signal.takeProfit1 > 0 ? signal.takeProfit1 : entry * 1.025;
+          final aiConf = signal.aiConfidencePct ?? 0.0;
+
           return Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              backgroundColor: const Color(0xFF1A2232),
+              backgroundColor: const Color(0xFF161D2C),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Color(0xFF2E3B52)),
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFF2B3750)),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.verified_user, color: Color(0xFF00C853)),
+                  const Icon(Icons.shield_outlined, color: Color(0xFF00E676)),
                   const SizedBox(width: 8),
                   Text(
-                    'تأكيد شراء فوري (${signal.symbol})',
-                    style: const TextStyle(color: Colors.white, fontSize: 18),
+                    'تنفيذ شراء فوري وإدارة المخاطر (${signal.symbol})',
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 420,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'التنفيذ مقيد بحساب التجربة الفوري (Spot Testnet Only) دون أي رافعة مالية.',
-                      style: TextStyle(color: Colors.amberAccent, fontSize: 13),
-                    ),
-                    const SizedBox(height: 14),
-                    _dialogInfoRow('سعر الدخول المرجعي:', '${signal.entryPrice} USDT'),
-                    _dialogInfoRow(
-                      'وقف الخسارة (SL):',
-                      '${signal.stopLoss.toStringAsFixed(4)} (-${signal.riskPct.toStringAsFixed(2)}%)',
-                    ),
-                    _dialogInfoRow(
-                      'الهدف الأول (TP1):',
-                      '${signal.takeProfit1.toStringAsFixed(4)} (+${signal.rewardPct.toStringAsFixed(2)}%)',
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: amountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        labelText: 'مبلغ الشراء (USDT التجريبي)',
-                        labelStyle: const TextStyle(color: Colors.white70),
-                        filled: true,
-                        fillColor: const Color(0xFF111722),
-                        border: OutlineInputBorder(
+                width: 460,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF101522),
                           borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _miniTarget('الدخول', entry.toStringAsFixed(4), Colors.blueAccent),
+                            _miniTarget('وقف SL', sl.toStringAsFixed(4), Colors.redAccent),
+                            _miniTarget('هدف TP1', tp1.toStringAsFixed(4), Colors.greenAccent),
+                            _miniTarget(
+                              'ثقة AI',
+                              '${aiConf.toStringAsFixed(1)}%',
+                              Colors.amberAccent,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1C2538),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.3)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.calculate, color: Colors.cyanAccent, size: 18),
+                                const SizedBox(width: 6),
+                                const Text(
+                                  'حاسبة حجم المركز الذكية (Position Sizing)',
+                                  style: TextStyle(
+                                    color: Colors.cyanAccent,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (isCalculatingSize)
+                                  const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            if (availableUsdt != null)
+                              Text(
+                                'الرصيد المتاح: ${availableUsdt!.toStringAsFixed(2)} USDT | مخاطرة الصفقة: ~\$${(actualRiskUsdt ?? 0).toStringAsFixed(2)}',
+                                style: const TextStyle(color: Colors.white70, fontSize: 11),
+                              ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const Text(
+                                  'نسبة المخاطرة:',
+                                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                                ),
+                                const SizedBox(width: 8),
+                                ...[1.0, 1.5, 2.0, 3.0].map((r) {
+                                  final selected = (selectedRiskPct - r).abs() < 0.01;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: ChoiceChip(
+                                      label: Text('${r.toStringAsFixed(1)}%'),
+                                      selected: selected,
+                                      onSelected: (_) {
+                                        selectedRiskPct = r;
+                                        fetchSizing(setState);
+                                      },
+                                      selectedColor: Colors.cyanAccent,
+                                      backgroundColor: const Color(0xFF101522),
+                                      labelStyle: TextStyle(
+                                        color: selected ? Colors.black : Colors.white70,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'مبلغ الشراء الفعلي (USDT)',
+                          labelStyle: const TextStyle(color: Colors.white70),
+                          filled: true,
+                          fillColor: const Color(0xFF101522),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          suffixText: 'USDT',
+                          suffixStyle: const TextStyle(color: Color(0xFFF0B90B)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF101522),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white10),
+                        ),
+                        child: Column(
+                          children: [
+                            CheckboxListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              activeColor: const Color(0xFF00E676),
+                              checkColor: Colors.black,
+                              title: const Text(
+                                'تفعيل تأمين نقطة الدخول تلقائياً (Break-Even)',
+                                style: TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                              subtitle: const Text(
+                                'ينقل SL إلى سعر الدخول عند بلوغ 50% من الهدف TP1',
+                                style: TextStyle(color: Colors.white54, fontSize: 11),
+                              ),
+                              value: enableBreakEven,
+                              onChanged: (v) => setState(() => enableBreakEven = v ?? true),
+                            ),
+                            CheckboxListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              activeColor: const Color(0xFF00E676),
+                              checkColor: Colors.black,
+                              title: Text(
+                                'تفعيل الوقف المتحرك (Trailing Stop ${trailingPct.toStringAsFixed(1)}%)',
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                              subtitle: const Text(
+                                'يلاحق القمم الصاعدة ويغلق الصفقة آلياً لحماية الأرباح',
+                                style: TextStyle(color: Colors.white54, fontSize: 11),
+                              ),
+                              value: enableTrailingStop,
+                              onChanged: (v) => setState(() => enableTrailingStop = v ?? true),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (errorMsg != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          errorMsg!,
+                          style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               actions: [
                 TextButton(
-                  onPressed: isExecuting ? null : () => Navigator.of(ctx).pop(),
-                  child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+                  onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('إلغاء', style: TextStyle(color: Colors.white60)),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF00C853),
                     foregroundColor: Colors.black,
+                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   ),
-                  onPressed: isExecuting
+                  onPressed: isSubmitting
                       ? null
                       : () async {
                           final amount = double.tryParse(amountController.text.trim());
-                          if (amount == null || amount <= 10) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('يرجى إدخال مبلغ أكبر من 10 USDT'),
-                              ),
-                            );
+                          if (amount == null || amount <= 0) {
+                            setState(() => errorMsg = 'أدخل مبلغ شراء صحيح أكبر من الصفر');
                             return;
                           }
 
-                          setDialogState(() => isExecuting = true);
+                          setState(() {
+                            isSubmitting = true;
+                            errorMsg = null;
+                          });
+
                           try {
-                            final res = await api.executeTestnetBuy(
+                            final buyRes = await api.executeBuy(
                               symbol: signal.symbol,
                               usdtAmount: amount,
                             );
-                            if (!context.mounted) return;
-                            Navigator.of(ctx).pop();
-                            await onOrderSuccess();
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: const Color(0xFF00C853),
-                                content: Text(
-                                  'تم الشراء بنجاح! رقم الأمر: ${res['order_id']} \vert{} الكمية: ${res['filled_qty']}',
-                                  style: const TextStyle(
-                                    color: Colors.black,
-                                    fontWeight: FontWeight.bold,
+
+                            if (enableBreakEven || enableTrailingStop) {
+                              final filledQty = (buyRes['quantity'] as num?)?.toDouble() ??
+                                  (buyRes['executed_qty'] as num?)?.toDouble() ??
+                                  (amount / entry);
+                              final execPrice = (buyRes['price'] as num?)?.toDouble() ??
+                                  (buyRes['avg_price'] as num?)?.toDouble() ??
+                                  entry;
+
+                              if (filledQty > 0 && execPrice > 0) {
+                                await api.registerGuardedPosition(
+                                  symbol: signal.symbol,
+                                  quantity: filledQty,
+                                  entryPrice: execPrice,
+                                  stopLoss: sl,
+                                  takeProfit1: tp1,
+                                  takeProfit2: signal.takeProfit2 > 0 ? signal.takeProfit2 : null,
+                                  breakEvenEnabled: enableBreakEven,
+                                  trailingStopEnabled: enableTrailingStop,
+                                  trailingStopPct: trailingPct,
+                                );
+                              }
+                            }
+
+                            if (ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                            }
+                            onOrderSuccess();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: Colors.green.shade800,
+                                  content: Text(
+                                    'تم تنفيذ شراء ${signal.symbol} بمبلغ ${amount.toStringAsFixed(2)} USDT وتفعيل الحماية الآلية.',
                                   ),
                                 ),
-                              ),
-                            );
+                              );
+                            }
                           } catch (e) {
-                            setDialogState(() => isExecuting = false);
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: Colors.redAccent,
-                                content: Text('فشل التنفيذ: $e'),
-                              ),
-                            );
+                            setState(() {
+                              isSubmitting = false;
+                              errorMsg = e.toString().replaceFirst('Exception: ', '');
+                            });
                           }
                         },
-                  icon: isExecuting
+                  icon: isSubmitting
                       ? const SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
                         )
-                      : const Icon(Icons.check_circle),
-                  label: Text(isExecuting ? 'جاري التنفيذ...' : 'تأكيد الشراء الآن'),
+                      : const Icon(Icons.check_circle_outline),
+                  label: Text(isSubmitting ? 'جاري التنفيذ...' : 'تأكيد الشراء الفوري'),
                 ),
               ],
             ),
@@ -152,161 +362,116 @@ Future<void> showSellConfirmationDialog({
   required BuildContext context,
   required QuantApiService api,
   required PortfolioHolding holding,
-  required Future<void> Function() onOrderSuccess,
+  required VoidCallback onOrderSuccess,
 }) async {
-  final qtyController = TextEditingController(text: holding.freeQty.toString());
-  bool isExecuting = false;
+  final qtyController = TextEditingController(
+    text: holding.freeQty.toStringAsFixed(6),
+  );
+  bool isSubmitting = false;
+  String? errorMsg;
 
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) {
       return StatefulBuilder(
-        builder: (context, setDialogState) {
-          final enteredQty = double.tryParse(qtyController.text.trim()) ?? 0.0;
-          final estimatedUsdt = enteredQty * holding.currentPrice;
-
+        builder: (context, setState) {
           return Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              backgroundColor: const Color(0xFF1A2232),
+              backgroundColor: const Color(0xFF161D2C),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Color(0xFF2E3B52)),
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFF2B3750)),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.sell, color: Colors.orangeAccent),
+                  const Icon(Icons.sell_outlined, color: Colors.redAccent),
                   const SizedBox(width: 8),
                   Text(
                     'تأكيد بيع فوري (${holding.symbol})',
-                    style: const TextStyle(color: Colors.white, fontSize: 18),
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 430,
+                width: 400,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'سيتم بيع الكمية المحددة بسعر السوق الفوري وتحويلها إلى USDT في محفظة Testnet.',
-                      style: TextStyle(color: Colors.amberAccent, fontSize: 13),
+                    Text(
+                      'الكمية المتاحة: ${holding.freeQty} ${holding.asset}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
                     ),
-                    const SizedBox(height: 14),
-                    _dialogInfoRow('الرصيد المتاح للبيع:', '${holding.freeQty}${holding.asset}'),
-                    _dialogInfoRow('السعر اللحظي:', '${holding.currentPrice} USDT'),
-                    _dialogInfoRow('العائد التقديري:', '${estimatedUsdt.toStringAsFixed(2)} USDT'),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _pctButton('25%', () {
-                          setDialogState(() {
-                            qtyController.text = (holding.freeQty * 0.25).toStringAsFixed(6);
-                          });
-                        }),
-                        _pctButton('50%', () {
-                          setDialogState(() {
-                            qtyController.text = (holding.freeQty * 0.50).toStringAsFixed(6);
-                          });
-                        }),
-                        _pctButton('75%', () {
-                          setDialogState(() {
-                            qtyController.text = (holding.freeQty * 0.75).toStringAsFixed(6);
-                          });
-                        }),
-                        _pctButton('100% (الكل)', () {
-                          setDialogState(() {
-                            qtyController.text = holding.freeQty.toString();
-                          });
-                        }),
-                      ],
+                    const SizedBox(height: 6),
+                    Text(
+                      'القيمة التقديرية: \$${holding.valueUsdt.toStringAsFixed(2)}',
+                      style: const TextStyle(color: Colors.amberAccent, fontSize: 13),
                     ),
                     const SizedBox(height: 14),
                     TextField(
                       controller: qtyController,
-                      onChanged: (_) => setDialogState(() {}),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                       decoration: InputDecoration(
-                        labelText: 'الكمية المراد بيعها (${holding.asset})',
+                        labelText: 'الكمية المراد بيعها',
                         labelStyle: const TextStyle(color: Colors.white70),
                         filled: true,
-                        fillColor: const Color(0xFF111722),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
+                        fillColor: const Color(0xFF101522),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
+                    if (errorMsg != null) ...[
+                      const SizedBox(height: 10),
+                      Text(errorMsg!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                    ],
                   ],
                 ),
               ),
               actions: [
                 TextButton(
-                  onPressed: isExecuting ? null : () => Navigator.of(ctx).pop(),
-                  child: const Text('إلغاء', style: TextStyle(color: Colors.white70)),
+                  onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('إلغاء', style: TextStyle(color: Colors.white60)),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orangeAccent,
-                    foregroundColor: Colors.black,
+                    backgroundColor: const Color(0xFFFF5252),
+                    foregroundColor: Colors.white,
+                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  onPressed: isExecuting
+                  onPressed: isSubmitting
                       ? null
                       : () async {
                           final qty = double.tryParse(qtyController.text.trim());
-                          if (qty == null || qty <= 0 || qty > holding.freeQty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('يرجى إدخال كمية صحيحة ضمن الرصيد المتاح'),
-                              ),
-                            );
+                          if (qty == null || qty <= 0) {
+                            setState(() => errorMsg = 'أدخل كمية صحيحة للبيع');
                             return;
                           }
-
-                          setDialogState(() => isExecuting = true);
+                          setState(() {
+                            isSubmitting = true;
+                            errorMsg = null;
+                          });
                           try {
-                            final res = await api.executeTestnetSell(
-                              symbol: holding.symbol,
-                              quantity: qty,
-                            );
-                            if (!context.mounted) return;
-                            Navigator.of(ctx).pop();
-                            await onOrderSuccess();
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: Colors.orangeAccent,
-                                content: Text(
-                                  'تم البيع بنجاح! العائد: ${res['received_usdt']} USDT (أمر #${res['order_id']})',
-                                  style: const TextStyle(
-                                    color: Colors.black,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            );
+                            await api.executeSell(symbol: holding.symbol, quantity: qty);
+                            await api.removeGuardedPosition(holding.symbol);
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            onOrderSuccess();
                           } catch (e) {
-                            setDialogState(() => isExecuting = false);
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: Colors.redAccent,
-                                content: Text('فشل تنفيذ البيع: $e'),
-                              ),
-                            );
+                            setState(() {
+                              isSubmitting = false;
+                              errorMsg = e.toString().replaceFirst('Exception: ', '');
+                            });
                           }
                         },
-                  icon: isExecuting
+                  icon: isSubmitting
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : const Icon(Icons.check_circle),
-                  label: Text(isExecuting ? 'جاري البيع...' : 'تأكيد البيع الآن'),
+                      : const Icon(Icons.check),
+                  label: Text(isSubmitting ? 'جاري البيع...' : 'تأكيد البيع الفوري'),
                 ),
               ],
             ),
@@ -317,27 +482,19 @@ Future<void> showSellConfirmationDialog({
   );
 }
 
-Widget _pctButton(String label, VoidCallback onTap) {
-  return OutlinedButton(
-    style: OutlinedButton.styleFrom(
-      foregroundColor: const Color(0xFFF0B90B),
-      side: const BorderSide(color: Color(0xFF2E3B52)),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    ),
-    onPressed: onTap,
-    child: Text(label, style: const TextStyle(fontSize: 12)),
-  );
-}
-
-Widget _dialogInfoRow(String label, String value) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: const TextStyle(color: Colors.white70)),
-        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ],
-    ),
+Widget _miniTarget(String label, String val, Color color) {
+  return Column(
+    children: [
+      Text(label, style: TextStyle(color: color, fontSize: 11)),
+      const SizedBox(height: 3),
+      Text(
+        val,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 12,
+        ),
+      ),
+    ],
   );
 }

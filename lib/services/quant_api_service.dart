@@ -1,64 +1,25 @@
+import 'dart:async';
 import 'dart:convert';
-
-import 'package:binance_quant_ui/models/coin_report.dart';
 import 'package:http/http.dart' as http;
-
+import '../models/coin_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
 
-typedef JsonMap = Map<String, dynamic>;
-
 class QuantApiService {
-  static const String baseUrl = 'http://127.0.0.1:8555';
+  final String baseUrl;
+
+  QuantApiService({this.baseUrl = 'http://127.0.0.1:8555'});
 
   Future<bool> checkHealth() async {
     try {
       final response = await http
           .get(Uri.parse('$baseUrl/health'))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 4));
       return response.statusCode == 200;
     } catch (_) {
       return false;
     }
-  }
-
-  Future<TradeLedgerSummary> getTradeLedger({int limit = 50}) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/testnet/trades?limit=$limit'),
-    );
-    if (response.statusCode != 200) {
-      throw Exception('فشل جلب سجل الصفقات والأرباح');
-    }
-    final data = jsonDecode(response.body) as JsonMap;
-    return TradeLedgerSummary.fromJson(data);
-  }
-  
-
-  Future<CoinInspectionReport> inspectCoin({
-    required String symbol,
-    required String timeframe,
-    double? minAiConfidence,
-  }) async {
-    final payload = <String, dynamic>{
-      'symbol': symbol.trim(),
-      'timeframe': timeframe,
-    };
-    if (minAiConfidence != null) {
-      payload['min_ai_confidence'] = minAiConfidence;
-    }
-
-    final response = await http.post(
-      Uri.parse('$baseUrl/coin/inspect'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(payload),
-    );
-
-    final data = jsonDecode(response.body) as JsonMap;
-    if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'فشل فحص العملة');
-    }
-    return CoinInspectionReport.fromJson(data);
   }
 
   Future<double> getOptimalThreshold(String timeframe) async {
@@ -66,149 +27,289 @@ class QuantApiService {
       final response = await http
           .get(Uri.parse('$baseUrl/ai/threshold/$timeframe'))
           .timeout(const Duration(seconds: 5));
-      if (response.statusCode != 200) {
-        return 42.0;
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return (data['optimal_threshold_pct'] as num?)?.toDouble() ?? 50.0;
       }
-      final data = jsonDecode(response.body) as JsonMap;
-      return (data['optimal_threshold_pct'] as num?)?.toDouble() ?? 42.0;
-    } catch (_) {
-      return 42.0;
-    }
+    } catch (_) {}
+    return 50.0;
   }
 
-  Future<double> getTestnetBalance() async {
-    final response = await http.get(Uri.parse('$baseUrl/testnet/balance'));
-    if (response.statusCode != 200) {
-      throw Exception('فشل قراءة رصيد Testnet: ${response.body}');
-    }
-    final data = jsonDecode(response.body) as JsonMap;
-    return (data['usdt_available'] as num).toDouble();
-  }
-
-  Future<PortfolioSummary> getTestnetPortfolio() async {
-    final response = await http.get(Uri.parse('$baseUrl/testnet/portfolio'));
-    if (response.statusCode != 200) {
-      throw Exception('فشل قراءة بيانات المحفظة: ${response.body}');
-    }
-    final data = jsonDecode(response.body) as JsonMap;
-    return PortfolioSummary.fromJson(data);
-  }
-
-  Future<List<SpotSignal>> getSignalsHistory({int limit = 25}) async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/signals/history?limit=$limit'),
-    );
-    if (response.statusCode != 200) {
-      throw Exception('فشل جلب سجل الإشارات');
-    }
-    final data = jsonDecode(response.body) as JsonMap;
-    final list = data['signals'] as List<dynamic>;
-    return list.map((item) => SpotSignal.fromJson(item as JsonMap)).toList();
-  }
-
-  Future<JsonMap> runMarketScan({
+  Future<dynamic> startAiTraining({
     required String timeframe,
-    int topN = 35,
-    double? minAiConfidence,
-    bool notifyTelegram = true,
+    int limit = 3555,
   }) async {
-    final payload = <String, dynamic>{
-      'timeframe': timeframe,
-      'top_n': topN,
-      'notify_telegram': notifyTelegram,
-    };
-    if (minAiConfidence != null) {
-      payload['min_ai_confidence'] = minAiConfidence;
-    }
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/ai/train'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'timeframe': timeframe,
+            'limit': limit,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
 
-    final response = await http.post(
-      Uri.parse('$baseUrl/scanner/run'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(payload),
-    );
-
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception('فشل تشغيل الماسح: ${response.body}');
+      throw Exception(data['detail'] ?? 'فشل بدء تدريب النموذج');
+    }
+    return data;
+  }
+
+  Future<dynamic> getAiTrainingStatus() async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/ai/train/status'))
+        .timeout(const Duration(seconds: 5));
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+    return {'is_training': false, 'status': 'unknown'};
+  }
+
+  Future<CoinInspectionReport> inspectCoin({
+    required String symbol,
+    required String timeframe,
+    double? minAiConfidence,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/coin/inspect'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbol': symbol,
+            'timeframe': timeframe,
+            'min_ai_confidence': minAiConfidence,
+          }),
+        )
+        .timeout(const Duration(seconds: 25));
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'فشل فحص العملة');
+    }
+    return CoinInspectionReport.fromJson(data);
+  }
+
+  Future<dynamic> runMarketScan({
+    required String timeframe,
+    required int topN,
+    double? minAiConfidence,
+    required bool notifyTelegram,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/scanner/run'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'timeframe': timeframe,
+            'top_n': topN,
+            'min_ai_confidence': minAiConfidence,
+            'notify_telegram': notifyTelegram,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'فشل تشغيل الماسح الفوري');
     }
 
-    final data = jsonDecode(response.body) as JsonMap;
-    final rawSignals = data['signals'] as List<dynamic>;
-    final signals = rawSignals
-        .map((item) => SpotSignal.fromJson(item as JsonMap))
+    final rawList = (data['signals'] as List<dynamic>?) ?? [];
+    final signals = rawList
+        .map((e) => SpotSignal.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
 
     return {
-      'ai_model_loaded': data['ai_model_loaded'] as bool? ?? false,
-      'applied_threshold_pct':
-          (data['applied_threshold_pct'] as num?)?.toDouble() ??
-          minAiConfidence ??
-          42.0,
       'signals': signals,
+      'ai_model_loaded': data['ai_model_loaded'] == true,
+      'applied_threshold_pct':
+          (data['applied_threshold_pct'] as num?)?.toDouble(),
     };
   }
 
-  Future<JsonMap> executeTestnetBuy({
+  Future<List<SpotSignal>> getSignalsHistory({int limit = 25}) async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/signals/history?limit=$limit'))
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) return [];
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final rawList = (data['signals'] as List<dynamic>?) ?? [];
+    return rawList
+        .map((e) => SpotSignal.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<double> getTestnetBalance() async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/testnet/balance'))
+        .timeout(const Duration(seconds: 10));
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'تعذر قراءة الرصيد');
+    }
+    return (data['usdt_available'] as num?)?.toDouble() ?? 0.0;
+  }
+
+  Future<PortfolioSummary> getTestnetPortfolio() async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/testnet/portfolio'))
+        .timeout(const Duration(seconds: 15));
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'تعذر جلب المحفظة');
+    }
+    return PortfolioSummary.fromJson(data);
+  }
+
+  Future<TradeLedgerSummary> getTradeLedger({int limit = 50}) async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/testnet/trades?limit=$limit'))
+        .timeout(const Duration(seconds: 10));
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'تعذر جلب سجل الصفقات');
+    }
+    return TradeLedgerSummary.fromJson(data);
+  }
+
+  Future<dynamic> executeBuy({
     required String symbol,
     required double usdtAmount,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/testnet/execute-buy'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'symbol': symbol,
-        'usdt_amount': usdtAmount,
-        'confirmed': true,
-      }),
-    );
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/testnet/execute-buy'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbol': symbol,
+            'usdt_amount': usdtAmount,
+            'confirmed': true,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
 
-    final data = jsonDecode(response.body) as JsonMap;
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
       throw Exception(data['detail'] ?? 'فشل تنفيذ أمر الشراء');
     }
     return data;
   }
 
-   Future<void> startAiTraining({
-    required String timeframe,
-    int limit = 3555,
-  }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/ai/train'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'timeframe': timeframe, 'limit': limit}),
-    );
-    if (response.statusCode != 200) {
-      final err = jsonDecode(response.body) as Map<String, dynamic>;
-      throw Exception(err['detail'] ?? 'فشل بدء تدريب النموذج');
-    }
-  }
-
-  Future<dynamic> getAiTrainingStatus() async {
-    final response = await http.get(Uri.parse('$baseUrl/ai/train/status'));
-    if (response.statusCode != 200) {
-      throw Exception('تعذر قراءة حالة التدريب');
-    }
-    return jsonDecode(response.body);
-  }
-
-  Future<JsonMap> executeTestnetSell({
+  Future<dynamic> executeSell({
     required String symbol,
-    required double quantity,
+    double? quantity,
   }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/testnet/execute-sell'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'symbol': symbol,
-        'quantity': quantity,
-        'confirmed': true,
-      }),
-    );
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/testnet/execute-sell'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbol': symbol,
+            'quantity': quantity,
+            'confirmed': true,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
 
-    final data = jsonDecode(response.body) as JsonMap;
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
       throw Exception(data['detail'] ?? 'فشل تنفيذ أمر البيع');
     }
     return data;
+  }
+
+  Future<dynamic> calculatePositionSize({
+    required String symbol,
+    required double entryPrice,
+    required double stopLoss,
+    double riskPct = 1.5,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/risk/position-size'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbol': symbol,
+            'entry_price': entryPrice,
+            'stop_loss': stopLoss,
+            'risk_pct': riskPct,
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'فشل حساب حجم المركز');
+    }
+    return data;
+  }
+
+  Future<dynamic> getPositionGuardStatus() async {
+    final response = await http
+        .get(Uri.parse('$baseUrl/risk/guard/status'))
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+    return {'guard_enabled': true, 'positions': [], 'recent_logs': []};
+  }
+
+  Future<dynamic> registerGuardedPosition({
+    required String symbol,
+    required double quantity,
+    required double entryPrice,
+    required double stopLoss,
+    required double takeProfit1,
+    double? takeProfit2,
+    bool breakEvenEnabled = true,
+    bool trailingStopEnabled = true,
+    double trailingStopPct = 1.2,
+  }) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/risk/guard/register'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbol': symbol,
+            'quantity': quantity,
+            'entry_price': entryPrice,
+            'stop_loss': stopLoss,
+            'take_profit_1': takeProfit1,
+            'take_profit_2': takeProfit2,
+            'break_even_enabled': breakEvenEnabled,
+            'trailing_stop_enabled': trailingStopEnabled,
+            'trailing_stop_pct': trailingStopPct,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(data['detail'] ?? 'فشل تسجيل الصفقة في المراقب');
+    }
+    return data;
+  }
+
+  Future<void> removeGuardedPosition(String symbol) async {
+    final encoded = Uri.encodeComponent(symbol);
+    await http
+        .delete(Uri.parse('$baseUrl/risk/guard/$encoded'))
+        .timeout(const Duration(seconds: 8));
+  }
+
+  Future<bool> togglePositionGuard(bool enabled) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/risk/guard/toggle'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'enabled': enabled}),
+        )
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return data['guard_enabled'] == true;
+    }
+    return enabled;
   }
 }
