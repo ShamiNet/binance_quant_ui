@@ -208,6 +208,55 @@ class OrderFlowData {
   }
 }
 
+class TradeAdvisoryData {
+  final String action;
+  final String shortLabel;
+  final String chartMarkerLabel;
+  final String headline;
+  final String rationale;
+  final double targetPrice;
+  final double invalidationPrice;
+  final double confidencePct;
+  final String continuityStatus;
+  final String continuityLabel;
+  final int confirmTicks;
+  final String updatedAt;
+
+  TradeAdvisoryData({
+    required this.action,
+    required this.shortLabel,
+    required this.chartMarkerLabel,
+    required this.headline,
+    required this.rationale,
+    required this.targetPrice,
+    required this.invalidationPrice,
+    required this.confidencePct,
+    required this.continuityStatus,
+    required this.continuityLabel,
+    required this.confirmTicks,
+    required this.updatedAt,
+  });
+
+  factory TradeAdvisoryData.fromJson(Map<String, dynamic> json) {
+    return TradeAdvisoryData(
+      action: (json['action'] ?? 'WAIT_WATCH').toString(),
+      shortLabel: (json['short_label'] ?? 'انتظار ومراقبة').toString(),
+      chartMarkerLabel: (json['chart_marker_label'] ?? '★ نقطة مراقبة').toString(),
+      headline: (json['headline'] ?? 'جاري تحليل حركة السعر لتحديد أفضل نقطة دخول أو خروج...').toString(),
+      rationale: (json['rationale'] ?? '').toString(),
+      targetPrice: _toDouble(json['target_price']),
+      invalidationPrice: _toDouble(json['invalidation_price']),
+      confidencePct: _toDouble(json['confidence_pct'], fallback: 50.0),
+      continuityStatus: (json['continuity_status'] ?? 'NEW').toString(),
+      continuityLabel: (json['continuity_label'] ?? 'تحليل لحظي نشط').toString(),
+      confirmTicks: (json['confirm_ticks'] ?? 1) is int
+          ? json['confirm_ticks']
+          : int.tryParse(json['confirm_ticks'].toString()) ?? 1,
+      updatedAt: (json['updated_at'] ?? '').toString(),
+    );
+  }
+}
+
 class CoinInspectionReport {
   final String symbol;
   final String timeframe;
@@ -220,6 +269,7 @@ class CoinInspectionReport {
   final double stopLoss;
   final double takeProfit1;
   final double takeProfit2;
+  final TradeAdvisoryData advisory;
   final Map<String, dynamic> indicators;
   final Map<String, dynamic> expertFilters;
   final CoinBacktestSummary backtest;
@@ -239,6 +289,7 @@ class CoinInspectionReport {
     required this.stopLoss,
     required this.takeProfit1,
     required this.takeProfit2,
+    required this.advisory,
     required this.indicators,
     required this.expertFilters,
     required this.backtest,
@@ -258,6 +309,10 @@ class CoinInspectionReport {
 
     final Map<String, dynamic> btMap = json['backtest'] is Map
         ? Map<String, dynamic>.from(json['backtest'])
+        : <String, dynamic>{};
+
+    final Map<String, dynamic> advisoryMap = json['trade_advisory'] is Map
+        ? Map<String, dynamic>.from(json['trade_advisory'])
         : <String, dynamic>{};
 
     final List<CandlePoint> parsedCandles = [];
@@ -289,6 +344,7 @@ class CoinInspectionReport {
       stopLoss: _toDouble(json['stop_loss']),
       takeProfit1: _toDouble(json['take_profit_1']),
       takeProfit2: _toDouble(json['take_profit_2']),
+      advisory: TradeAdvisoryData.fromJson(advisoryMap),
       indicators: indMap,
       expertFilters: filtersMap,
       backtest: CoinBacktestSummary.fromJson(btMap),
