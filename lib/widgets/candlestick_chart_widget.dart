@@ -28,129 +28,150 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
   @override
   Widget build(BuildContext context) {
     if (widget.candles.isEmpty) {
-      return const SizedBox.shrink();
+      return const Center(
+        child: Text(
+          'لا توجد بيانات شموع كافية للرسم البياني',
+          style: TextStyle(color: Colors.white54),
+        ),
+      );
     }
 
-    final hovered = (_hoveredIndex != null &&
+    final displayCandles = widget.candles.length > 90
+        ? widget.candles.sublist(widget.candles.length - 90)
+        : widget.candles;
+
+    final activeCandle = (_hoveredIndex != null &&
             _hoveredIndex! >= 0 &&
-            _hoveredIndex! < widget.candles.length)
-        ? widget.candles[_hoveredIndex!]
-        : widget.candles.last;
+            _hoveredIndex! < displayCandles.length)
+        ? displayCandles[_hoveredIndex!]
+        : displayCandles.last;
 
-    final buyCount = widget.candles.where((c) => c.signal == 'BUY').length;
-    final sellCount = widget.candles
-        .where((c) => c.signal != null && c.signal!.startsWith('SELL'))
-        .length;
-    final filteredCount = widget.candles.where((c) => c.signal == 'FILTERED').length;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101622),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF253047)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Text(
-                'الشارت الفني وإشارات AI (آخر 90 شمعة)',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-              ),
-              Text(
-                'الوقت: ${hovered.time} | O: ${hovered.open} H: ${hovered.high} L: ${hovered.low} C: ${hovered.close}${hovered.aiProb != null ? ' | AI: ${hovered.aiProb!.toStringAsFixed(1)}%' : ''}',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-              _markerLegend(const Color(0xFF00E676), '▲ BUY ($buyCount)'),
-              _markerLegend(Colors.orangeAccent, '▼ SELL / TP ($sellCount)'),
-              _markerLegend(Colors.white54, '✕ مصفّاة عند القمة ($filteredCount)'),
-              _legendDot(const Color(0xFF29B6F6), 'EMA 20'),
-              _legendDot(const Color(0xFFFFA726), 'EMA 50'),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 310,
-            width: double.infinity,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return MouseRegion(
-                  onExit: (_) => setState(() => _hoveredIndex = null),
-                  onHover: (event) {
-                    const rightAxisWidth = 72.0;
-                    final chartWidth = constraints.maxWidth - rightAxisWidth;
-                    if (chartWidth <= 0) return;
-                    final dx = event.localPosition.dx.clamp(0.0, chartWidth);
-                    final idx = ((dx / chartWidth) * widget.candles.length)
-                        .floor()
-                        .clamp(0, widget.candles.length - 1);
-                    if (_hoveredIndex != idx) {
-                      setState(() => _hoveredIndex = idx);
-                    }
-                  },
-                  child: CustomPaint(
-                    painter: _CandlestickPainter(
-                      candles: widget.candles,
-                      entryPrice: widget.entryPrice,
-                      stopLoss: widget.stopLoss,
-                      takeProfit1: widget.takeProfit1,
-                      takeProfit2: widget.takeProfit2,
-                      hoveredIndex: _hoveredIndex,
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildTopLegendAndHoverBar(activeCandle),
+        const SizedBox(height: 6),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return MouseRegion(
+                onHover: (event) {
+                  const double rightAxisWidth = 68.0;
+                  final chartWidth =
+                      math.max(10.0, constraints.maxWidth - rightAxisWidth);
+                  final dx = event.localPosition.dx.clamp(0.0, chartWidth);
+                  final step = chartWidth / displayCandles.length;
+                  final idx =
+                      (dx / step).floor().clamp(0, displayCandles.length - 1);
+                  if (_hoveredIndex != idx) {
+                    setState(() => _hoveredIndex = idx);
+                  }
+                },
+                onExit: (_) {
+                  if (_hoveredIndex != null) {
+                    setState(() => _hoveredIndex = null);
+                  }
+                },
+                child: CustomPaint(
+                  size: Size(constraints.maxWidth, constraints.maxHeight),
+                  painter: _CandlestickAndHeatmapPainter(
+                    candles: displayCandles,
+                    entryPrice: widget.entryPrice,
+                    stopLoss: widget.stopLoss,
+                    takeProfit1: widget.takeProfit1,
+                    takeProfit2: widget.takeProfit2,
+                    hoveredIndex: _hoveredIndex,
                   ),
-                );
-              },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopLegendAndHoverBar(CandlePoint candle) {
+    final aiPct = (candle.aiProb * 100.0).clamp(0.0, 100.0);
+    final isBull = candle.close >= candle.open;
+    final priceColor =
+        isBull ? const Color(0xFF00E676) : const Color(0xFFFF5252);
+
+    Color aiColor = Colors.lightBlueAccent;
+    if (aiPct >= 62.0) {
+      aiColor = const Color(0xFF00E676);
+    } else if (aiPct >= 48.0) {
+      aiColor = Colors.amberAccent;
+    }
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'الوقت: ${candle.time}',
+          style: const TextStyle(color: Colors.white60, fontSize: 11),
+        ),
+        Text(
+          'O: ${_fmt(candle.open)}  H: ${_fmt(candle.high)}  L: ${_fmt(candle.low)}  C: ${_fmt(candle.close)}',
+          style: TextStyle(
+            color: priceColor,
+            fontWeight: FontWeight.bold,
+            fontSize: 11,
+          ),
+        ),
+        Text(
+          'RSI: ${candle.rsi.toStringAsFixed(1)}',
+          style: const TextStyle(color: Colors.cyanAccent, fontSize: 11),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: aiColor.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: aiColor.withValues(alpha: 0.6)),
+          ),
+          child: Text(
+            'ثقة AI: ${aiPct.toStringAsFixed(1)}%',
+            style: TextStyle(
+              color: aiColor,
+              fontWeight: FontWeight.bold,
+              fontSize: 11,
             ),
           ),
-        ],
-      ),
+        ),
+        _legendDot('EMA 20', const Color(0xFF29B6F6)),
+        _legendDot('EMA 50', const Color(0xFFFFA726)),
+        _legendDot('خريطة AI الحرارية', const Color(0xFF00E676)),
+      ],
     );
   }
 
-  Widget _markerLegend(Color color, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
-      ),
-    );
-  }
-
-  Widget _legendDot(Color color, String label) {
+  Widget _legendDot(String text, Color color) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 10,
-          height: 3,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 5),
-        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(color: Colors.white54, fontSize: 10)),
       ],
     );
   }
+
+  String _fmt(double p) {
+    if (p >= 1000) return p.toStringAsFixed(2);
+    if (p >= 1) return p.toStringAsFixed(4);
+    if (p >= 0.01) return p.toStringAsFixed(5);
+    return p.toStringAsFixed(7);
+  }
 }
 
-class _CandlestickPainter extends CustomPainter {
+class _CandlestickAndHeatmapPainter extends CustomPainter {
   final List<CandlePoint> candles;
   final double entryPrice;
   final double stopLoss;
@@ -158,7 +179,7 @@ class _CandlestickPainter extends CustomPainter {
   final double takeProfit2;
   final int? hoveredIndex;
 
-  _CandlestickPainter({
+  _CandlestickAndHeatmapPainter({
     required this.candles,
     required this.entryPrice,
     required this.stopLoss,
@@ -169,129 +190,176 @@ class _CandlestickPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const rightAxisWidth = 72.0;
-    const bottomAxisHeight = 20.0;
-    const topMargin = 22.0;
-    const bottomMargin = 22.0;
-    final chartWidth = size.width - rightAxisWidth;
-    final drawableHeight = size.height - bottomAxisHeight - topMargin - bottomMargin;
-    if (chartWidth <= 0 || drawableHeight <= 0) return;
+    if (candles.isEmpty) return;
 
-    double minPrice = stopLoss;
-    double maxPrice = takeProfit1;
+    const double rightAxisWidth = 68.0;
+    const double timeAxisHeight = 20.0;
+    const double heatmapHeight = 24.0;
+    const double sectionGap = 8.0;
+
+    final double chartWidth = math.max(20.0, size.width - rightAxisWidth);
+    final double candleAreaHeight = math.max(
+      60.0,
+      size.height - timeAxisHeight - heatmapHeight - (sectionGap * 2),
+    );
+    final double heatmapTop = candleAreaHeight + sectionGap;
+    final double timeAxisTop = heatmapTop + heatmapHeight + 4.0;
+
+    // حساب النطاق السعري للشموع والمتوسطات والمستويات القريبة
+    double minPrice = double.infinity;
+    double maxPrice = -double.infinity;
 
     for (final c in candles) {
-      minPrice = math.min(minPrice, c.low);
-      maxPrice = math.max(maxPrice, c.high);
-      if (c.ema20 != null) {
-        minPrice = math.min(minPrice, c.ema20!);
-        maxPrice = math.max(maxPrice, c.ema20!);
+      if (c.low < minPrice) minPrice = c.low;
+      if (c.high > maxPrice) maxPrice = c.high;
+      if (c.ema20 > 0) {
+        minPrice = math.min(minPrice, c.ema20);
+        maxPrice = math.max(maxPrice, c.ema20);
       }
-      if (c.ema50 != null) {
-        minPrice = math.min(minPrice, c.ema50!);
-        maxPrice = math.max(maxPrice, c.ema50!);
+      if (c.ema50 > 0) {
+        minPrice = math.min(minPrice, c.ema50);
+        maxPrice = math.max(maxPrice, c.ema50);
       }
     }
 
-    final padding = (maxPrice - minPrice) * 0.05;
-    minPrice -= padding;
-    maxPrice += padding;
-    final priceRange = math.max(maxPrice - minPrice, 1e-9);
+    final currentClose = candles.last.close;
+    for (final lvl in [entryPrice, stopLoss, takeProfit1, takeProfit2]) {
+      if (lvl > 0 && (lvl - currentClose).abs() / math.max(currentClose, 1e-9) < 0.12) {
+        minPrice = math.min(minPrice, lvl);
+        maxPrice = math.max(maxPrice, lvl);
+      }
+    }
+
+    if (!minPrice.isFinite || !maxPrice.isFinite || maxPrice <= minPrice) {
+      minPrice = currentClose * 0.99;
+      maxPrice = currentClose * 1.01;
+    }
+
+    final pad = (maxPrice - minPrice) * 0.08;
+    minPrice -= pad;
+    maxPrice += pad;
+    final priceRange = maxPrice - minPrice;
 
     double priceToY(double price) {
-      return topMargin + drawableHeight - ((price - minPrice) / priceRange) * drawableHeight;
+      final ratio = (price - minPrice) / priceRange;
+      return candleAreaHeight - (ratio * candleAreaHeight);
     }
 
+    // 1. رسم الشبكة الأفقية ومحور الأسعار الجانبي
     final gridPaint = Paint()
-      ..color = const Color(0xFF1E293B)
-      ..strokeWidth = 1;
+      ..color = Colors.white.withValues(alpha: 0.06)
+      ..strokeWidth = 1.0;
 
-    const gridRows = 5;
+    const int gridRows = 5;
     for (int i = 0; i <= gridRows; i++) {
-      final y = topMargin + (drawableHeight / gridRows) * i;
+      final y = (candleAreaHeight / gridRows) * i;
       canvas.drawLine(Offset(0, y), Offset(chartWidth, y), gridPaint);
+
       final priceVal = maxPrice - (priceRange / gridRows) * i;
       _drawText(
         canvas,
-        _formatPrice(priceVal),
+        _formatAxisPrice(priceVal),
         Offset(chartWidth + 6, y - 6),
-        Colors.white54,
-        10,
+        color: Colors.white54,
+        fontSize: 10,
       );
     }
 
-    _drawLevelLine(canvas, chartWidth, priceToY(stopLoss), Colors.redAccent, 'SL');
-    _drawLevelLine(canvas, chartWidth, priceToY(entryPrice), Colors.white70, 'Entry');
-    _drawLevelLine(canvas, chartWidth, priceToY(takeProfit1), const Color(0xFF00E676), 'TP1');
-    if (takeProfit2 <= maxPrice) {
-      _drawLevelLine(canvas, chartWidth, priceToY(takeProfit2), Colors.tealAccent, 'TP2');
-    }
+    // 2. رسم مستويات الدخول ووقف الخسارة والأهداف
+    _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(entryPrice), entryPrice, 'Entry', Colors.blueAccent);
+    _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(stopLoss), stopLoss, 'SL', Colors.redAccent);
+    _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(takeProfit1), takeProfit1, 'TP1', Colors.greenAccent);
+    _drawHorizontalLevel(canvas, chartWidth, candleAreaHeight, priceToY(takeProfit2), takeProfit2, 'TP2', Colors.tealAccent);
 
-    final step = chartWidth / candles.length;
-    final bodyWidth = math.max(step * 0.62, 2.0);
-    final bullPaint = Paint()..color = const Color(0xFF00C853);
-    final bearPaint = Paint()..color = const Color(0xFFFF5252);
+    // 3. رسم الشموع اليابانية ومنحنيات EMA 20 / EMA 50
+    final stepX = chartWidth / candles.length;
+    final bodyWidth = math.max(2.2, stepX * 0.62);
 
     final ema20Path = Path();
     final ema50Path = Path();
-    bool hasEma20 = false;
-    bool hasEma50 = false;
+    bool started20 = false;
+    bool started50 = false;
 
     for (int i = 0; i < candles.length; i++) {
       final c = candles[i];
-      final centerX = (i + 0.5) * step;
+      final centerX = (i * stepX) + (stepX / 2.0);
       final isBull = c.close >= c.open;
-      final paint = isBull ? bullPaint : bearPaint;
+      final candleColor =
+          isBull ? const Color(0xFF00E676) : const Color(0xFFFF5252);
 
       final highY = priceToY(c.high);
       final lowY = priceToY(c.low);
       final openY = priceToY(c.open);
       final closeY = priceToY(c.close);
 
-      canvas.drawLine(
-        Offset(centerX, highY),
-        Offset(centerX, lowY),
-        paint..strokeWidth = 1.2,
-      );
+      final wickPaint = Paint()
+        ..color = candleColor
+        ..strokeWidth = 1.2;
+      canvas.drawLine(Offset(centerX, highY), Offset(centerX, lowY), wickPaint);
 
-      final top = math.min(openY, closeY);
-      final height = math.max((openY - closeY).abs(), 1.5);
-      canvas.drawRect(
-        Rect.fromLTWH(centerX - bodyWidth / 2, top, bodyWidth, height),
-        paint,
+      final topBody = math.min(openY, closeY);
+      final bodyHeight = math.max(1.5, (openY - closeY).abs());
+      final bodyRect = Rect.fromLTWH(
+        centerX - (bodyWidth / 2.0),
+        topBody,
+        bodyWidth,
+        bodyHeight,
       );
+      canvas.drawRect(bodyRect, Paint()..color = candleColor);
 
-      if (c.ema20 != null) {
-        final y20 = priceToY(c.ema20!);
-        if (!hasEma20) {
+      if (c.ema20 > 0) {
+        final y20 = priceToY(c.ema20);
+        if (!started20) {
           ema20Path.moveTo(centerX, y20);
-          hasEma20 = true;
+          started20 = true;
         } else {
           ema20Path.lineTo(centerX, y20);
         }
       }
-      if (c.ema50 != null) {
-        final y50 = priceToY(c.ema50!);
-        if (!hasEma50) {
+
+      if (c.ema50 > 0) {
+        final y50 = priceToY(c.ema50);
+        if (!started50) {
           ema50Path.moveTo(centerX, y50);
-          hasEma50 = true;
+          started50 = true;
         } else {
           ema50Path.lineTo(centerX, y50);
         }
       }
 
-      if (i % 18 == 0) {
-        _drawText(
+      // شارات الإشارات (BUY / SELL / FILTERED)
+      if (c.signal == 'BUY') {
+        final pctLabel = '${(c.aiProb * 100).toStringAsFixed(0)}%';
+        _drawSignalBadge(
           canvas,
-          c.time,
-          Offset(math.max(0, centerX - 24), size.height - bottomAxisHeight + 4),
-          Colors.white38,
-          9.5,
+          Offset(centerX, math.min(candleAreaHeight - 16, lowY + 12)),
+          '▲ $pctLabel',
+          const Color(0xFF00C853),
+          Colors.black,
+        );
+      } else if (c.signal.startsWith('SELL')) {
+        final label = c.signal == 'SELL_TP'
+            ? '▼ TP'
+            : (c.signal == 'SELL_SL' ? '▼ SL' : '▼ SELL');
+        _drawSignalBadge(
+          canvas,
+          Offset(centerX, math.max(12, highY - 14)),
+          label,
+          const Color(0xFFFF5252),
+          Colors.white,
+        );
+      } else if (c.signal == 'FILTERED') {
+        _drawSignalBadge(
+          canvas,
+          Offset(centerX, math.max(12, highY - 14)),
+          '✕ قمة',
+          Colors.orangeAccent,
+          Colors.black,
         );
       }
     }
 
-    if (hasEma20) {
+    if (started20) {
       canvas.drawPath(
         ema20Path,
         Paint()
@@ -300,7 +368,8 @@ class _CandlestickPainter extends CustomPainter {
           ..strokeWidth = 1.5,
       );
     }
-    if (hasEma50) {
+
+    if (started50) {
       canvas.drawPath(
         ema50Path,
         Paint()
@@ -310,102 +379,109 @@ class _CandlestickPainter extends CustomPainter {
       );
     }
 
-    // رسم علامات الشراء (BUY) والبيع (SELL) والمصفّاة عند القمة (FILTERED)
+    // 4. المرحلة الرابعة: رسم الخريطة الحرارية لثقة الذكاء الاصطناعي (AI Confidence Heatmap)
+    final heatmapBgRect = Rect.fromLTWH(0, heatmapTop, chartWidth, heatmapHeight);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(heatmapBgRect, const Radius.circular(4)),
+      Paint()..color = const Color(0xFF0D111A),
+    );
+
     for (int i = 0; i < candles.length; i++) {
       final c = candles[i];
-      if (c.signal == null) continue;
-      final centerX = (i + 0.5) * step;
+      final left = i * stepX;
+      final cellWidth = math.max(1.5, stepX - 0.8);
+      final prob = c.aiProb.clamp(0.0, 1.0);
+      final heatColor = _aiConfidenceToHeatColor(prob, c.signal);
 
-      if (c.signal == 'BUY') {
-        final lowY = priceToY(c.low);
-        _drawBuyMarker(canvas, centerX, lowY + 4, c.aiProb);
-      } else if (c.signal!.startsWith('SELL')) {
-        final highY = priceToY(c.high);
-        _drawSellMarker(canvas, centerX, highY - 4, c.signal!);
-      } else if (c.signal == 'FILTERED') {
-        final highY = priceToY(c.high);
-        _drawBadge(
-          canvas,
-          '✕ قمة',
-          Offset(centerX, highY - 18),
-          Colors.blueGrey.shade700,
-          Colors.white,
-        );
-      }
+      // ارتفاع العمود الحراري يتناسب طردياً مع ثقة الذكاء الاصطناعي
+      final barHeight = math.max(4.0, heatmapHeight * prob);
+      final cellRect = Rect.fromLTWH(
+        left + 0.4,
+        heatmapTop + (heatmapHeight - barHeight),
+        cellWidth,
+        barHeight,
+      );
+      canvas.drawRect(cellRect, Paint()..color = heatColor);
     }
 
-    if (hoveredIndex != null && hoveredIndex! >= 0 && hoveredIndex! < candles.length) {
-      final hx = (hoveredIndex! + 0.5) * step;
-      canvas.drawLine(
-        Offset(hx, topMargin),
-        Offset(hx, size.height - bottomAxisHeight),
-        Paint()
-          ..color = Colors.white24
-          ..strokeWidth = 1,
+    _drawText(
+      canvas,
+      'AI Heatmap',
+      Offset(chartWidth + 6, heatmapTop + 5),
+      color: Colors.cyanAccent,
+      fontSize: 10,
+    );
+
+    // 5. رسم محور التوقيت السفلي
+    final int labelStep = math.max(1, candles.length ~/ 6);
+    for (int i = 0; i < candles.length; i += labelStep) {
+      final centerX = (i * stepX) + (stepX / 2.0);
+      _drawText(
+        canvas,
+        candles[i].time,
+        Offset(math.max(0, centerX - 24), timeAxisTop),
+        color: Colors.white54,
+        fontSize: 10,
       );
     }
+
+    // 6. رسم مؤشر تمرير الماوس (Crosshair)
+    if (hoveredIndex != null &&
+        hoveredIndex! >= 0 &&
+        hoveredIndex! < candles.length) {
+      final idx = hoveredIndex!;
+      final hx = (idx * stepX) + (stepX / 2.0);
+      final hy = priceToY(candles[idx].close).clamp(0.0, candleAreaHeight);
+
+      final crossPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..strokeWidth = 1.0;
+
+      canvas.drawLine(
+        Offset(hx, 0),
+        Offset(hx, heatmapTop + heatmapHeight),
+        crossPaint,
+      );
+      canvas.drawLine(Offset(0, hy), Offset(chartWidth, hy), crossPaint);
+    }
   }
 
-  void _drawBuyMarker(Canvas canvas, double x, double topY, double? aiProb) {
-    const color = Color(0xFF00E676);
-    final triangle = Path()
-      ..moveTo(x, topY)
-      ..lineTo(x - 5.5, topY + 8)
-      ..lineTo(x + 5.5, topY + 8)
-      ..close();
-    canvas.drawPath(triangle, Paint()..color = color);
-
-    final label = aiProb != null ? 'BUY ${aiProb.toStringAsFixed(0)}%' : 'BUY';
-    _drawBadge(canvas, label, Offset(x, topY + 10), color, Colors.black);
+  Color _aiConfidenceToHeatColor(double prob, String signal) {
+    if (signal == 'FILTERED') {
+      return Colors.deepOrangeAccent.withValues(alpha: 0.9);
+    }
+    if (prob >= 0.70) {
+      return const Color(0xFF00E676);
+    }
+    if (prob >= 0.58) {
+      return const Color(0xFF69F0AE).withValues(alpha: 0.85);
+    }
+    if (prob >= 0.48) {
+      return const Color(0xFFFFD54F).withValues(alpha: 0.8);
+    }
+    if (prob >= 0.38) {
+      return const Color(0xFF4FC3F7).withValues(alpha: 0.65);
+    }
+    return const Color(0xFF3949AB).withValues(alpha: 0.55);
   }
 
-  void _drawSellMarker(Canvas canvas, double x, double bottomY, String signalType) {
-    final isStopLoss = signalType == 'SELL_SL';
-    final color = isStopLoss ? Colors.redAccent : Colors.orangeAccent;
-    final label = signalType == 'SELL_TP'
-        ? 'TP'
-        : isStopLoss
-            ? 'SL'
-            : 'SELL';
+  void _drawHorizontalLevel(
+    Canvas canvas,
+    double width,
+    double maxHeight,
+    double y,
+    double price,
+    String label,
+    Color color,
+  ) {
+    if (price <= 0 || y < 0 || y > maxHeight) return;
 
-    final triangle = Path()
-      ..moveTo(x, bottomY)
-      ..lineTo(x - 5.5, bottomY - 8)
-      ..lineTo(x + 5.5, bottomY - 8)
-      ..close();
-    canvas.drawPath(triangle, Paint()..color = color);
-
-    _drawBadge(canvas, label, Offset(x, bottomY - 23), color, Colors.black);
-  }
-
-  void _drawBadge(Canvas canvas, String text, Offset centerTop, Color bg, Color fg) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(color: fg, fontSize: 9.0, fontWeight: FontWeight.bold),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        centerTop.dx - (tp.width / 2) - 4,
-        centerTop.dy,
-        tp.width + 8,
-        tp.height + 2,
-      ),
-      const Radius.circular(4),
-    );
-    canvas.drawRRect(rect, Paint()..color = bg);
-    tp.paint(canvas, Offset(centerTop.dx - (tp.width / 2), centerTop.dy + 1));
-  }
-
-  void _drawLevelLine(Canvas canvas, double width, double y, Color color, String tag) {
     final paint = Paint()
-      ..color = color.withValues(alpha: 0.7)
-      ..strokeWidth = 1;
-    const dashWidth = 5.0;
-    const dashSpace = 4.0;
+      ..color = color.withValues(alpha: 0.65)
+      ..strokeWidth = 1.0;
+
+    const double dashWidth = 5.0;
+    const double dashSpace = 4.0;
     double startX = 0;
     while (startX < width) {
       canvas.drawLine(
@@ -415,28 +491,77 @@ class _CandlestickPainter extends CustomPainter {
       );
       startX += dashWidth + dashSpace;
     }
-    _drawText(canvas, tag, Offset(width + 6, y - 6), color, 10);
+
+    _drawText(
+      canvas,
+      '$label ${_formatAxisPrice(price)}',
+      Offset(width + 6, y - 6),
+      color: color,
+      fontSize: 9.5,
+    );
   }
 
-  void _drawText(Canvas canvas, String text, Offset offset, Color color, double fontSize) {
+  void _drawSignalBadge(
+    Canvas canvas,
+    Offset center,
+    String text,
+    Color bgColor,
+    Color textColor,
+  ) {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: fontSize, fontWeight: FontWeight.w600),
+        style: TextStyle(
+          color: textColor,
+          fontSize: 9.5,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final rect = Rect.fromCenter(
+      center: center,
+      width: tp.width + 8,
+      height: tp.height + 4,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+      Paint()..color = bgColor,
+    );
+    tp.paint(canvas, Offset(rect.left + 4, rect.top + 2));
+  }
+
+  void _drawText(
+    Canvas canvas,
+    String text,
+    Offset offset, {
+    required Color color,
+    double fontSize = 10,
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(color: color, fontSize: fontSize),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, offset);
   }
 
-  String _formatPrice(double value) {
-    if (value >= 1000) return value.toStringAsFixed(1);
-    if (value >= 1) return value.toStringAsFixed(3);
-    return value.toStringAsFixed(5);
+  String _formatAxisPrice(double p) {
+    if (p >= 1000) return p.toStringAsFixed(1);
+    if (p >= 1) return p.toStringAsFixed(3);
+    if (p >= 0.01) return p.toStringAsFixed(5);
+    return p.toStringAsFixed(6);
   }
 
   @override
-  bool shouldRepaint(covariant _CandlestickPainter oldDelegate) {
-    return oldDelegate.candles != candles || oldDelegate.hoveredIndex != hoveredIndex;
+  bool shouldRepaint(covariant _CandlestickAndHeatmapPainter oldDelegate) {
+    return oldDelegate.candles != candles ||
+        oldDelegate.hoveredIndex != hoveredIndex ||
+        oldDelegate.entryPrice != entryPrice ||
+        oldDelegate.stopLoss != stopLoss ||
+        oldDelegate.takeProfit1 != takeProfit1;
   }
 }
