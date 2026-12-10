@@ -1,6 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-class InfoExplainBox extends StatelessWidget {
+/// وحدة تحكم مركزية في إظهار مستطيلات الشرح:
+/// تفعّل الشرح عند الضغط المطول على مفتاح Ctrl أو عند تشغيل مفتاح (وضع الشرح) في رأس الصفحة.
+class ExplainModeController {
+  static final ValueNotifier<bool> switchEnabled = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> ctrlHeld = ValueNotifier<bool>(false);
+  static bool _listenerRegistered = false;
+
+  static void ensureInitialized() {
+    if (_listenerRegistered) return;
+    _listenerRegistered = true;
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+  }
+
+  static bool _handleKeyEvent(KeyEvent event) {
+    final keys = HardwareKeyboard.instance.logicalKeysPressed;
+    final isCtrl = keys.contains(LogicalKeyboardKey.controlLeft) ||
+        keys.contains(LogicalKeyboardKey.controlRight);
+    if (ctrlHeld.value != isCtrl) {
+      ctrlHeld.value = isCtrl;
+    }
+    return false;
+  }
+
+  static bool get isActive => switchEnabled.value || ctrlHeld.value;
+}
+
+class InfoExplainBox extends StatefulWidget {
   final String title;
   final String benefit;
   final String howToUse;
@@ -19,98 +46,130 @@ class InfoExplainBox extends StatelessWidget {
   });
 
   @override
+  State<InfoExplainBox> createState() => _InfoExplainBoxState();
+}
+
+class _InfoExplainBoxState extends State<InfoExplainBox> {
+  @override
+  void initState() {
+    super.initState();
+    ExplainModeController.ensureInitialized();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final tooltipWidget = Tooltip(
-      waitDuration: const Duration(milliseconds: 220),
-      showDuration: const Duration(seconds: 12),
-      padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E1422),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.75),
-          width: 1.3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.65),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      richMessage: TextSpan(
-        style: const TextStyle(fontSize: 12, height: 1.45, color: Colors.white),
-        children: [
-          TextSpan(
-            text: '📌 $title\n',
-            style: TextStyle(
-              color: accentColor,
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ExplainModeController.switchEnabled,
+        ExplainModeController.ctrlHeld,
+      ]),
+      builder: (context, _) {
+        final active = ExplainModeController.isActive;
+        if (!active) {
+          return widget.child;
+        }
+
+        return Tooltip(
+          waitDuration: const Duration(milliseconds: 120),
+          showDuration: const Duration(seconds: 15),
+          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0C1220),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: widget.accentColor.withValues(alpha: 0.85),
+              width: 1.5,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.75),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          const TextSpan(
-            text: '• الفائدة: ',
-            style: TextStyle(
-              color: Colors.amberAccent,
-              fontWeight: FontWeight.bold,
+          richMessage: TextSpan(
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.55,
+              color: Colors.white,
             ),
+            children: [
+              TextSpan(
+                text: '📘 ${widget.title}\n',
+                style: TextStyle(
+                  color: widget.accentColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13.5,
+                ),
+              ),
+              const TextSpan(
+                text: '• ما فائدته؟ ',
+                style: TextStyle(
+                  color: Colors.amberAccent,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              TextSpan(text: '${widget.benefit}\n'),
+              const TextSpan(
+                text: '• كيف تستفيد منه كمبتدئ؟ ',
+                style: TextStyle(
+                  color: Color(0xFF00E676),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              TextSpan(text: widget.howToUse),
+            ],
           ),
-          TextSpan(text: '$benefit\n'),
-          const TextSpan(
-            text: '• كيفية الاستفادة: ',
-            style: TextStyle(
-              color: Color(0xFF00E676),
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          TextSpan(text: howToUse),
-        ],
-      ),
-      child: showHelpIcon
-          ? Stack(
-              clipBehavior: Clip.none,
-              children: [
-                child,
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF101624).withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: accentColor.withValues(alpha: 0.5),
+          child: widget.showHelpIcon
+              ? Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: widget.accentColor.withValues(alpha: 0.45),
+                          width: 1,
+                        ),
                       ),
+                      child: widget.child,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.info_outline, size: 12, color: accentColor),
-                        const SizedBox(width: 3),
-                        Text(
-                          'شرح',
-                          style: TextStyle(
-                            color: accentColor,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.bold,
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E1525),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: widget.accentColor.withValues(alpha: 0.7),
                           ),
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.help_outline, size: 12, color: widget.accentColor),
+                            const SizedBox(width: 3),
+                            Text(
+                              'مرّر للشرح',
+                              style: TextStyle(
+                                color: widget.accentColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
-            )
-          : child,
+                  ],
+                )
+              : widget.child,
+        );
+      },
     );
-
-    return tooltipWidget;
   }
 }

@@ -6,6 +6,7 @@ import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
 import '../services/quant_api_service.dart';
 import '../widgets/coin_inspection_tab_view.dart';
+import '../widgets/info_explain_box.dart';
 import '../widgets/order_dialogs.dart';
 import '../widgets/portfolio_tab_view.dart';
 import '../widgets/signals_tab_view.dart';
@@ -41,7 +42,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   TradeLedgerSummary? _tradeLedger;
   String? _statusMessage;
 
-  final List<String> _timeframes = ['1s', '5s', '15s', '30s', '1m', '5m', '15m', '1h', '4h', '1d'];
+  final List<String> _timeframes = [
+    '1s',
+    '5s',
+    '15s',
+    '30s',
+    '1m',
+    '5m',
+    '15m',
+    '1h',
+    '4h',
+    '1d',
+  ];
 
   final TextEditingController _inspectSymbolController =
       TextEditingController(text: 'SOL/USDT');
@@ -55,6 +67,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    ExplainModeController.ensureInitialized();
     _initAndStartLiveFeed();
   }
 
@@ -197,7 +210,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     setState(() {
       _isTrainingAi = true;
-      _statusMessage = 'بدء تدريب نموذج LightGBM على فريم $_selectedTimeframe (3555 شمعة)...';
+      _statusMessage =
+          'بدء تدريب نموذج LightGBM على فريم $_selectedTimeframe (3555 شمعة)...';
     });
 
     try {
@@ -313,16 +327,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
             actions: [
+              _buildExplainModeSwitch(),
+              const SizedBox(width: 10),
               _buildServerBadge(),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               _buildBalanceBadge(),
-              const SizedBox(width: 12),
-              IconButton(
-                tooltip: 'تحديث الاتصال والمحفظة',
-                onPressed: _refreshDashboard,
-                icon: const Icon(Icons.refresh, color: Colors.white70),
+              const SizedBox(width: 8),
+              InfoExplainBox(
+                title: 'زر تحديث البيانات الشامل',
+                benefit: 'يعيد فحص الاتصال بالخادم ويحدّث رصيد محفظة Testnet وسجل الإشارات المحفوظة.',
+                howToUse: 'اضغط عليه إذا أعدت تشغيل الخادم الخلفي أو أردت مزامنة رصيدك فوراً.',
+                accentColor: Colors.white70,
+                child: IconButton(
+                  tooltip: 'تحديث الاتصال والمحفظة',
+                  onPressed: _refreshDashboard,
+                  icon: const Icon(Icons.refresh, color: Colors.white70),
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
             ],
             bottom: const TabBar(
               indicatorColor: Color(0xFFF0B90B),
@@ -344,21 +366,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           body: Column(
             children: [
-              _buildControlBar(),
               if (_statusMessage != null) _buildStatusBanner(),
               Expanded(
                 child: TabBarView(
                   children: [
-                    SignalsTabView(
-                      signals: _liveSignals,
-                      emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
-                      onBuyPressed: (sig) => showBuyConfirmationDialog(
-                        context: context,
-                        api: _api,
-                        signal: sig,
-                        onOrderSuccess: _loadPortfolio,
-                      ),
+                    // 1. تبويب الماسح الفوري المباشر (يحتوي على شريط إعدادات الفحص الخاص به)
+                    Column(
+                      children: [
+                        _buildScannerControlBar(),
+                        Expanded(
+                          child: SignalsTabView(
+                            signals: _liveSignals,
+                            emptyText:
+                                'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
+                            onBuyPressed: (sig) => showBuyConfirmationDialog(
+                              context: context,
+                              api: _api,
+                              signal: sig,
+                              onOrderSuccess: _loadPortfolio,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    // 2. تبويب المحفظة والصفقات المفتوحة
                     PortfolioTabView(
                       isLoadingPortfolio: _isLoadingPortfolio,
                       portfolio: _portfolio,
@@ -371,16 +402,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         onOrderSuccess: _loadPortfolio,
                       ),
                     ),
-                    SignalsTabView(
-                      signals: _historySignals,
-                      emptyText: 'لا توجد إشارات محفوظة في قاعدة البيانات بعد.',
-                      onBuyPressed: (sig) => showBuyConfirmationDialog(
-                        context: context,
-                        api: _api,
-                        signal: sig,
-                        onOrderSuccess: _loadPortfolio,
-                      ),
+                    // 3. تبويب سجل الإشارات المحفوظة
+                    Column(
+                      children: [
+                        _buildHistoryHeaderBanner(),
+                        Expanded(
+                          child: SignalsTabView(
+                            signals: _historySignals,
+                            emptyText:
+                                'لا توجد إشارات محفوظة في قاعدة البيانات بعد.',
+                            onBuyPressed: (sig) => showBuyConfirmationDialog(
+                              context: context,
+                              api: _api,
+                              signal: sig,
+                              onOrderSuccess: _loadPortfolio,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    // 4. تبويب فحص وتقرير عملة
                     CoinInspectionTabView(
                       symbolController: _inspectSymbolController,
                       selectedTimeframe: _selectedTimeframe,
@@ -409,6 +450,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildExplainModeSwitch() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ExplainModeController.switchEnabled,
+        ExplainModeController.ctrlHeld,
+      ]),
+      builder: (context, _) {
+        final active = ExplainModeController.isActive;
+        return Tooltip(
+          message:
+              'فعّل هذا المفتاح أو اضغط مطولاً على زر Ctrl في لوحة المفاتيح لعرض شرح مفصل لأي قسم أو زر عند تمرير الماوس عليه.',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: active
+                  ? Colors.cyanAccent.withValues(alpha: 0.18)
+                  : const Color(0xFF1F293D),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: active ? Colors.cyanAccent : Colors.white24,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.help_outline,
+                  size: 16,
+                  color: active ? Colors.cyanAccent : Colors.white70,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  active ? 'وضع الشرح: نشط' : 'وضع الشرح (Ctrl)',
+                  style: TextStyle(
+                    color: active ? Colors.cyanAccent : Colors.white70,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  height: 28,
+                  child: Switch(
+                    value: ExplainModeController.switchEnabled.value,
+                    activeThumbColor: Colors.cyanAccent,
+                    onChanged: (val) {
+                      ExplainModeController.switchEnabled.value = val;
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -449,185 +548,299 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildServerBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: _isServerOnline
-            ? Colors.green.withValues(alpha: 0.15)
-            : Colors.red.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.circle,
-            size: 10,
+    return InfoExplainBox(
+      title: 'حالة الاتصال بالخادم الكمي (FastAPI Server)',
+      benefit: 'يوضح ما إذا كان محرك التحليل والذكاء الاصطناعي في الخلفية متصلاً وجاهزاً.',
+      howToUse: 'يجب أن يكون باللون الأخضر (8555) لتعمل الفحوصات وأوامر الشراء والبيع.',
+      accentColor: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _isServerOnline
+              ? Colors.green.withValues(alpha: 0.15)
+              : Colors.red.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
             color: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
           ),
-          const SizedBox(width: 6),
-          Text(
-            _isServerOnline ? 'الخادم متصل (8555)' : 'الخادم غير متصل',
-            style: TextStyle(
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.circle,
+              size: 10,
               color: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            Text(
+              _isServerOnline ? 'الخادم متصل (8555)' : 'الخادم غير متصل',
+              style: TextStyle(
+                color: _isServerOnline ? Colors.greenAccent : Colors.redAccent,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildBalanceBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F293D),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0B90B).withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.account_balance_wallet, size: 16, color: Color(0xFFF0B90B)),
-          const SizedBox(width: 6),
-          Text(
-            _isLoadingBalance
-                ? 'جاري القراءة...'
-                : _testnetBalance != null
-                    ? 'Testnet: ${_testnetBalance!.toStringAsFixed(2)} USDT'
-                    : 'Testnet: --',
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-        ],
+    return InfoExplainBox(
+      title: 'رصيد الكاش المتاح في محفظة التجربة (USDT)',
+      benefit: 'يعرض رصيد الدولار الرقمي الحر المتاح لفتح صفقات شراء جديدة على شبكة Testnet.',
+      howToUse: 'تعتمد عليه حاسبة حجم المركز لتحديد مبلغ الشراء المناسب دون مخاطرة زائدة.',
+      accentColor: const Color(0xFFF0B90B),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F293D),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFF0B90B).withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.account_balance_wallet, size: 16, color: Color(0xFFF0B90B)),
+            const SizedBox(width: 6),
+            Text(
+              _isLoadingBalance
+                  ? 'جاري القراءة...'
+                  : _testnetBalance != null
+                      ? 'Testnet: ${_testnetBalance!.toStringAsFixed(2)} USDT'
+                      : 'Testnet: --',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildControlBar() {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF151C2B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF253047)),
+  Widget _buildHistoryHeaderBanner() {
+    return InfoExplainBox(
+      title: 'سجل الإشارات المحفوظة (Signals Archive)',
+      benefit: 'يحفظ تلقائياً جميع فرص الشراء التي رصدها الماسح الفوري في قاعدة البيانات المحلية للرجوع إليها.',
+      howToUse: 'يمكنك مراجعة الصفقات السابقة أو تنفيذ شراء مباشر لأي إشارة حديثة ما زالت عند سعر الدخول.',
+      accentColor: Colors.amberAccent,
+      showHelpIcon: true,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF151C2B),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.history_edu, color: Color(0xFFF0B90B), size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'سجل الفرص التاريخية المرصودة (${_historySignals.length} إشارة محفوظة في قاعدة البيانات)',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _loadHistory,
+              icon: const Icon(Icons.refresh, size: 16, color: Colors.amberAccent),
+              label: const Text(
+                'تحديث السجل',
+                style: TextStyle(color: Colors.amberAccent, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
       ),
-      child: Wrap(
-        spacing: 20,
-        runSpacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('الفريم الزمني:', style: TextStyle(color: Colors.white70)),
-              const SizedBox(width: 8),
-              DropdownButton<String>(
-                value: _selectedTimeframe,
-                dropdownColor: const Color(0xFF1A2232),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                items: _timeframes
-                    .map((tf) => DropdownMenuItem(value: tf, child: Text(tf)))
-                    .toList(),
-                onChanged: (val) async {
-                  if (val != null) {
-                    await _onChartTimeframeChanged(val);
-                  }
-                },
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('أعلى العملات سيولة:', style: TextStyle(color: Colors.white70)),
-              const SizedBox(width: 8),
-              DropdownButton<int>(
-                value: _topCoins,
-                dropdownColor: const Color(0xFF1A2232),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                items: [15, 25, 35, 50]
-                    .map((n) => DropdownMenuItem(value: n, child: Text('$n عملة')))
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) setState(() => _topCoins = val);
-                },
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Checkbox(
-                value: _useAutoThreshold,
-                activeColor: Colors.tealAccent,
-                checkColor: Colors.black,
-                onChanged: (val) async {
-                  final enabled = val ?? true;
-                  setState(() => _useAutoThreshold = enabled);
-                  if (enabled && _isServerOnline) {
-                    await _syncOptimalThreshold(_selectedTimeframe);
-                  }
-                },
-              ),
-              Text(
-                _useAutoThreshold
-                    ? 'عتبة AI المثلى (تلقائي): ${_minAiConfidence.toStringAsFixed(1)}%'
-                    : 'الحد الأدنى لثقة AI: ${_minAiConfidence.toInt()}%',
-                style: TextStyle(
-                  color: _useAutoThreshold ? Colors.tealAccent : Colors.white70,
-                  fontWeight: _useAutoThreshold ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
-              if (!_useAutoThreshold)
-                SizedBox(
-                  width: 140,
-                  child: Slider(
-                    value: _minAiConfidence,
-                    min: 30,
-                    max: 80,
-                    divisions: 10,
-                    activeColor: const Color(0xFFF0B90B),
-                    onChanged: (val) => setState(() => _minAiConfidence = val),
+    );
+  }
+
+  Widget _buildScannerControlBar() {
+    return InfoExplainBox(
+      title: 'لوحة تحكم الماسح الفوري المباشر (Market Scanner)',
+      benefit: 'تفحص عشرات العملات الأعلى سيولة في بايننس دفعة واحدة وتستبعد القمم والعملات ذات الضغط البيعي.',
+      howToUse: 'اختر الفريم الزمني وعدد العملات ثم اضغط (بدء فحص السوق) للحصول على أفضل الفرص الجاهزة.',
+      accentColor: const Color(0xFFF0B90B),
+      showHelpIcon: true,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF151C2B),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF253047)),
+        ),
+        child: Wrap(
+          spacing: 20,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            InfoExplainBox(
+              title: 'الفريم الزمني للفحص (Timeframe)',
+              benefit: 'يحدد مدة كل شمعة يابانية أثناء فحص السوق.',
+              howToUse: 'للمبتدئين: فريم 1h أو 4h يعطي إشارات أكثر هدوءاً وموثوقية من الفريمات السريعة.',
+              accentColor: Colors.amberAccent,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('الفريم الزمني:', style: TextStyle(color: Colors.white70)),
+                  const SizedBox(width: 8),
+                  DropdownButton<String>(
+                    value: _selectedTimeframe,
+                    dropdownColor: const Color(0xFF1A2232),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    items: _timeframes
+                        .map((tf) => DropdownMenuItem(value: tf, child: Text(tf)))
+                        .toList(),
+                    onChanged: (val) async {
+                      if (val != null) {
+                        await _onChartTimeframeChanged(val);
+                      }
+                    },
                   ),
-                ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Checkbox(
-                value: _notifyTelegram,
-                activeColor: const Color(0xFFF0B90B),
-                onChanged: (val) => setState(() => _notifyTelegram = val ?? true),
+                ],
               ),
-              const Text('إرسال لتيليجرام', style: TextStyle(color: Colors.white70)),
-            ],
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFF0B90B),
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            onPressed: (_isScanning || !_isServerOnline) ? null : _triggerScan,
-            icon: _isScanning
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
-                  )
-                : const Icon(Icons.search),
-            label: Text(
-              _isScanning ? 'جاري فحص السوق...' : 'بدء فحص السوق',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+            InfoExplainBox(
+              title: 'نطاق العملات الأعلى سيولة',
+              benefit: 'يختار أكبر العملات من حيث حجم التداول اليومي لتجنب العملات الضعيفة أو المتلاعب بها.',
+              howToUse: '35 عملة هو الخيار المتوازن بين سرعة الفحص وتغطية أهم الفرص في السوق.',
+              accentColor: Colors.cyanAccent,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'أعلى العملات سيولة:',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(width: 8),
+                  DropdownButton<int>(
+                    value: _topCoins,
+                    dropdownColor: const Color(0xFF1A2232),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    items: [15, 25, 35, 50]
+                        .map((n) => DropdownMenuItem(value: n, child: Text('$n عملة')))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _topCoins = val);
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            InfoExplainBox(
+              title: 'عتبة ثقة الذكاء الاصطناعي (AI Threshold)',
+              benefit: 'الحد الأدنى لدرجة ثقة نموذج AI المطلوبة لقبول الإشارة وعرضها لك.',
+              howToUse: 'اترك الخيار التلقائي مفعلاً ليختار النظام العتبة المثلى المحسوبة لكل فريم.',
+              accentColor: Colors.tealAccent,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: _useAutoThreshold,
+                    activeColor: Colors.tealAccent,
+                    checkColor: Colors.black,
+                    onChanged: (val) async {
+                      final enabled = val ?? true;
+                      setState(() => _useAutoThreshold = enabled);
+                      if (enabled && _isServerOnline) {
+                        await _syncOptimalThreshold(_selectedTimeframe);
+                      }
+                    },
+                  ),
+                  Text(
+                    _useAutoThreshold
+                        ? 'عتبة AI المثلى (تلقائي): ${_minAiConfidence.toStringAsFixed(1)}%'
+                        : 'الحد الأدنى لثقة AI: ${_minAiConfidence.toInt()}%',
+                    style: TextStyle(
+                      color: _useAutoThreshold ? Colors.tealAccent : Colors.white70,
+                      fontWeight:
+                          _useAutoThreshold ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  if (!_useAutoThreshold)
+                    SizedBox(
+                      width: 140,
+                      child: Slider(
+                        value: _minAiConfidence,
+                        min: 30,
+                        max: 80,
+                        divisions: 10,
+                        activeColor: const Color(0xFFF0B90B),
+                        onChanged: (val) => setState(() => _minAiConfidence = val),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            InfoExplainBox(
+              title: 'إشعارات تيليجرام الفورية',
+              benefit: 'يرسل تفاصيل أي فرصة شراء مكتشفة إلى بوت تيليجرام الخاص بك فوراً.',
+              howToUse: 'فعّله لمتابعة الفرص على هاتفك دون الحاجة للبقاء أمام الشاشة.',
+              accentColor: Colors.lightBlueAccent,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: _notifyTelegram,
+                    activeColor: const Color(0xFFF0B90B),
+                    onChanged: (val) =>
+                        setState(() => _notifyTelegram = val ?? true),
+                  ),
+                  const Text(
+                    'إرسال لتيليجرام',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+            InfoExplainBox(
+              title: 'زر بدء فحص السوق',
+              benefit: 'يشغّل التحليل الفني والذكاء الاصطناعي وفلتر القمم ودفتر الأوامر على السوق الآن.',
+              howToUse: 'اضغط وانتظر بضع ثوانٍ؛ ستظهر لك فقط العملات التي اجتازت جميع الفلاتر بنجاح.',
+              accentColor: const Color(0xFF00E676),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF0B90B),
+                  foregroundColor: Colors.black,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: (_isScanning || !_isServerOnline) ? null : _triggerScan,
+                icon: _isScanning
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.black),
+                      )
+                    : const Icon(Icons.search),
+                label: Text(
+                  _isScanning ? 'جاري فحص السوق...' : 'بدء فحص السوق',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
