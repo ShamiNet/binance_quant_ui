@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/coin_report.dart';
+import '../models/guard_status.dart';
 import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
 import '../quant_theme.dart';
@@ -24,6 +25,7 @@ class CoinInspectionTabView extends StatelessWidget {
   final bool isServerOnline;
   final CoinInspectionReport? report;
   final List<ExecutedTradeRecord> userTrades;
+  final List<GuardedPosition> activePositions;
   final String? errorMessage;
   final Future<dynamic> Function(String newTimeframe) onTimeframeChanged;
   final ValueChanged<bool> onAutoRefreshChanged;
@@ -42,6 +44,7 @@ class CoinInspectionTabView extends StatelessWidget {
     required this.isServerOnline,
     required this.report,
     this.userTrades = const [],
+    this.activePositions = const [],
     required this.errorMessage,
     required this.onTimeframeChanged,
     required this.onAutoRefreshChanged,
@@ -166,6 +169,7 @@ class CoinInspectionTabView extends StatelessWidget {
                   symbol: currentReport.symbol,
                   timeframe: currentReport.timeframe,
                   userTrades: userTrades,
+                  activePositions: activePositions,
                   entryPrice: currentReport.entryPrice,
                   stopLoss: currentReport.stopLoss,
                   takeProfit1: currentReport.takeProfit1,

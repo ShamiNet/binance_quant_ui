@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/coin_report.dart';
+import '../models/guard_status.dart';
 import '../models/trade_record.dart';
 import '../quant_theme.dart';
 import 'chart/superchart_math.dart';
@@ -18,6 +19,7 @@ class CandlestickChartWidget extends StatefulWidget {
   final String symbol;
   final String timeframe;
   final List<ExecutedTradeRecord> userTrades;
+  final List<GuardedPosition> activePositions;
   final double entryPrice;
   final double stopLoss;
   final double takeProfit1;
@@ -31,6 +33,7 @@ class CandlestickChartWidget extends StatefulWidget {
     this.symbol = '',
     this.timeframe = '1h',
     this.userTrades = const [],
+    this.activePositions = const [],
     required this.entryPrice,
     required this.stopLoss,
     required this.takeProfit1,
@@ -84,6 +87,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
         oldWidget.candles.length != widget.candles.length ||
         !identical(oldWidget.userTrades, widget.userTrades) ||
         oldWidget.userTrades.length != widget.userTrades.length ||
+        !identical(oldWidget.activePositions, widget.activePositions) ||
+        oldWidget.activePositions.length != widget.activePositions.length ||
         oldWidget.symbol != widget.symbol ||
         oldWidget.timeframe != widget.timeframe) {
       _recomputeSeries();
@@ -105,6 +110,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
             symbol: widget.symbol,
             timeframe: widget.timeframe,
             trades: widget.userTrades,
+            activePositions: widget.activePositions,
           );
 
     final int total = _computedSeries.length;
@@ -678,7 +684,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       final t = userTradesOnCandle.last;
       final isBuy = t.isBuy;
       final color = isBuy ? QuantTheme.amber : QuantTheme.violet;
-      final actionLabel = isBuy ? '★ صفقتك المنفّذة: شراء فوري' : '★ صفقتك المنفّذة: بيع فوري';
+      final actionLabel =
+          isBuy ? '★ صفقتك المنفّذة: شراء فوري' : '★ صفقتك المنفّذة: بيع فوري';
       final pnlSuffix = (!isBuy && t.realizedPnlPct != null)
           ? ' | النتيجة: ${t.realizedPnlPct! >= 0 ? '+' : ''}${t.realizedPnlPct!.toStringAsFixed(2)}%'
           : '';
@@ -714,9 +721,30 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
 
     if (c.signal == 'HOLD') {
       final totalMatched = _matchedUserTrades.length;
-      final hintText = totalMatched > 0
-          ? 'يظهر على الشارت ($totalMatched) رمز ★ يحدد الشموع التي نفّذت عندها صفقاتك، مع إشارات التحليل الكمي.'
-          : 'مرّر المؤشر فوق أي شمعة تحمل إشارة (▲ شراء، ◆ قاع، ✕ قمة، ▼ خروج) لعرض التفسير الكمي الفوري دون تحريك الشارت.';
+      final targetSym = SuperchartMath.normalizeSymbol(widget.symbol);
+      final activePosForSymbol = widget.activePositions
+          .where((p) => SuperchartMath.normalizeSymbol(p.symbol) == targetSym)
+          .toList();
+
+      String hintText;
+      Color hintColor = QuantTheme.muted;
+      IconData hintIcon = Icons.insights_rounded;
+
+      if (totalMatched > 0) {
+        hintText =
+            'يظهر على الشارت ($totalMatched) رمز ★ يحدد الشموع التي نفّذت عندها صفقاتك (استخدم Shift + سحب للرجوع في التاريخ).';
+        hintColor = QuantTheme.amber;
+        hintIcon = Icons.stars_rounded;
+      } else if (activePosForSymbol.isNotEmpty) {
+        final pos = activePosForSymbol.first;
+        hintText =
+            '★ صفقة شراء نشطة عند ${formatSuperchartPrice(pos.entryPrice)} (${pos.createdAt.replaceFirst('T', ' ')}) — اختر فريم 15m أو 1h أو 4h لإظهار شمعة الشراء.';
+        hintColor = QuantTheme.amber;
+        hintIcon = Icons.stars_rounded;
+      } else {
+        hintText =
+            'مرّر المؤشر فوق أي شمعة تحمل إشارة (▲ شراء، ◆ قاع، ✕ قمة، ▼ خروج) لعرض التفسير الكمي الفوري دون تحريك الشارت.';
+      }
 
       return Container(
         height: 36,
@@ -724,21 +752,21 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
         decoration: BoxDecoration(
           color: QuantTheme.background,
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: QuantTheme.line),
+          border: Border.all(
+            color: totalMatched > 0
+                ? QuantTheme.amber.withValues(alpha: 0.45)
+                : QuantTheme.line,
+          ),
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.insights_rounded,
-              color: QuantTheme.muted,
-              size: 15,
-            ),
+            Icon(hintIcon, color: hintColor, size: 15),
             const SizedBox(width: 7),
             Expanded(
               child: Text(
                 hintText,
-                style: const TextStyle(
-                  color: QuantTheme.muted,
+                style: TextStyle(
+                  color: hintColor,
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),

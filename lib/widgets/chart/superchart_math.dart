@@ -1,13 +1,14 @@
 import 'dart:math' as math;
 
 import '../../models/coin_report.dart';
+import '../../models/guard_status.dart';
 import '../../models/trade_record.dart';
 import 'superchart_models.dart';
 
 class SuperchartMath {
   SuperchartMath._();
 
-  static String _normalizeSymbol(String raw) {
+  static String normalizeSymbol(String raw) {
     final s = raw.trim().toUpperCase();
     return s.contains('/') ? s : '$s/USDT';
   }
@@ -39,12 +40,13 @@ class SuperchartMath {
     }
   }
 
-  static int _candleEpochMs(int rawTs) {
+  static int candleEpochMs(int rawTs) {
     if (rawTs <= 0) return 0;
+    if (rawTs > 100000000000000) return rawTs ~/ 1000;
     return rawTs > 100000000000 ? rawTs : rawTs * 1000;
   }
 
-  static int? _parseTradeEpochMs(String timestampUtc) {
+  static int? parseIsoEpochMs(String timestampUtc) {
     var text = timestampUtc.trim();
     if (text.isEmpty) return null;
     if (text.contains(' ') && !text.contains('T')) {
@@ -60,23 +62,19 @@ class SuperchartMath {
     return dt?.toUtc().millisecondsSinceEpoch;
   }
 
-  /// مطابقة صفقات المستخدم المنفّذة مع مؤشر الشمعة الفعلي على الشارت
+  /// مطابقة صفقات المستخدم المنفّذة وصفقات Position Guard النشطة مع شموع الشارت
   static List<ChartUserTradeMarker> matchUserTradesToCandles({
     required List<CandlePoint> candles,
     required String symbol,
     required String timeframe,
     required List<ExecutedTradeRecord> trades,
+    List<GuardedPosition> activePositions = const [],
   }) {
-    if (candles.isEmpty || trades.isEmpty) return const [];
+    if (candles.isEmpty) return const [];
 
-    final targetSym = _normalizeSymbol(symbol);
-    final relevant = trades
-        .where((t) => _normalizeSymbol(t.symbol) == targetSym && t.price > 0)
-        .toList();
-    if (relevant.isEmpty) return const [];
-
+    final targetSym = normalizeSymbol(symbol);
     final startMsList =
-        candles.map((c) => _candleEpochMs(c.timestamp)).toList();
+        candles.map((c) => candleEpochMs(c.timestamp)).toList();
     int stepMs = timeframeToDurationMs(timeframe);
     if (startMsList.length >= 2 &&
         startMsList[0] > 0 &&
@@ -86,25 +84,72 @@ class SuperchartMath {
 
     final firstMs = startMsList.first;
     final lastMs = startMsList.last;
+    if (firstMs <= 0 || lastMs <= 0) return const [];
+
+    final candidates = <_RawTradeEvent>[];
+
+    for (final t in trades) {
+      if (normalizeSymbol(t.symbol) != targetSym || t.price <= 0) continue;
+      final ms = parseIsoEpochMs(t.timestampUtc);
+      if (ms == null) continue;
+      candidates.add(
+        _RawTradeEvent(
+          epochMs: ms,
+          side: t.side.toUpperCase(),
+          price: t.price,
+          quantity: t.quantity,
+          usdtAmount: t.usdtAmount,
+          timestampUtc: t.timestampUtc,
+          realizedPnlPct: t.realizedPnlPct,
+          realizedPnlUsdt: t.realizedPnlUsdt,
+        ),
+      );
+    }
+
+    for (final pos in activePositions) {
+      if (normalizeSymbol(pos.symbol) != targetSym || pos.entryPrice <= 0) {
+        continue;
+      }
+      final ms = parseIsoEpochMs(pos.createdAt);
+      if (ms == null) continue;
+      final alreadyIncluded = candidates.any(
+        (c) =>
+            c.side == 'BUY' &&
+            (c.epochMs - ms).abs() <= 180000 &&
+            (c.price - pos.entryPrice).abs() / math.max(pos.entryPrice, 1e-9) <
+                0.01,
+      );
+      if (!alreadyIncluded) {
+        candidates.add(
+          _RawTradeEvent(
+            epochMs: ms,
+            side: 'BUY',
+            price: pos.entryPrice,
+            quantity: pos.quantity,
+            usdtAmount: pos.entryValueUsdt > 0
+                ? pos.entryValueUsdt
+                : pos.quantity * pos.entryPrice,
+            timestampUtc: pos.createdAt,
+          ),
+        );
+      }
+    }
+
     final markers = <ChartUserTradeMarker>[];
-
-    for (final trade in relevant) {
-      final tradeMs = _parseTradeEpochMs(trade.timestampUtc);
-      if (tradeMs == null || firstMs <= 0 || lastMs <= 0) continue;
-
-      if (tradeMs < firstMs - stepMs || tradeMs > lastMs + stepMs) {
+    for (final ev in candidates) {
+      if (ev.epochMs < firstMs - stepMs || ev.epochMs > lastMs + stepMs) {
         continue;
       }
 
       int matchedIdx = -1;
       for (int i = startMsList.length - 1; i >= 0; i--) {
         final cStart = startMsList[i];
-        if (cStart > 0 && tradeMs >= cStart) {
+        if (cStart > 0 && ev.epochMs >= cStart) {
           matchedIdx = i;
           break;
         }
       }
-      if (matchedIdx == -1 && (firstMs - tradeMs).abs() <= stepMs) {
+      if (matchedIdx == -1 && (firstMs - ev.epochMs).abs() <= stepMs) {
         matchedIdx = 0;
       }
 
@@ -112,13 +157,13 @@ class SuperchartMath {
         markers.add(
           ChartUserTradeMarker(
             candleIndex: matchedIdx,
-            side: trade.side,
-            price: trade.price,
-            quantity: trade.quantity,
-            usdtAmount: trade.usdtAmount,
-            timestampUtc: trade.timestampUtc,
-            realizedPnlPct: trade.realizedPnlPct,
-            realizedPnlUsdt: trade.realizedPnlUsdt,
+            side: ev.side,
+            price: ev.price,
+            quantity: ev.quantity,
+            usdtAmount: ev.usdtAmount,
+            timestampUtc: ev.timestampUtc,
+            realizedPnlPct: ev.realizedPnlPct,
+            realizedPnlUsdt: ev.realizedPnlUsdt,
           ),
         );
       }
@@ -307,4 +352,26 @@ class SuperchartMath {
       maxBucketVolume: maxBucketVol,
     );
   }
+}
+
+class _RawTradeEvent {
+  final int epochMs;
+  final String side;
+  final double price;
+  final double quantity;
+  final double usdtAmount;
+  final String timestampUtc;
+  final double? realizedPnlPct;
+  final double? realizedPnlUsdt;
+
+  const _RawTradeEvent({
+    required this.epochMs,
+    required this.side,
+    required this.price,
+    required this.quantity,
+    required this.usdtAmount,
+    required this.timestampUtc,
+    this.realizedPnlPct,
+    this.realizedPnlUsdt,
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/coin_report.dart';
+import '../models/guard_status.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
@@ -48,6 +49,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<SpotSignal> _historySignals = [];
   PortfolioSummary? _portfolio;
   TradeLedgerSummary? _tradeLedger;
+  List<GuardedPosition> _guardedPositions = [];
   String? _statusMessage;
 
   static const List<String> _timeframes = [
@@ -161,14 +163,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final results = await Future.wait([
         _api.getTestnetPortfolio(),
         _api.getTradeLedger(limit: 120),
+        _api.getPositionGuardStatus().catchError((_) => <String, dynamic>{}),
       ]);
       if (!mounted) return;
       final summary = results[0] as PortfolioSummary;
       final ledger = results[1] as TradeLedgerSummary;
+      final guardRaw = results[2] as Map<String, dynamic>;
+      final guardPositions = guardRaw.isNotEmpty
+          ? PositionGuardStatus.fromJson(guardRaw).positions
+          : _guardedPositions;
+
       setState(() {
         _portfolio = summary;
         _testnetBalance = summary.usdtAvailable;
         _tradeLedger = ledger;
+        _guardedPositions = guardPositions;
       });
     } catch (e) {
       if (!mounted) return;
@@ -592,6 +601,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       isServerOnline: _isServerOnline,
                       report: _coinReport,
                       userTrades: _tradeLedger?.trades ?? const [],
+                      activePositions: _guardedPositions,
                       errorMessage: _inspectError,
                       onTimeframeChanged: _onChartTimeframeChanged,
                       onAutoRefreshChanged: _onAutoRefreshChanged,
