@@ -416,6 +416,8 @@ Future<void> showBuyConfirmationDialog({
                               if (filledQty > 0 && execPrice > 0) {
                                 await api.registerGuardedPosition(
                                   symbol: signal.symbol,
+                                  timeframe: signal.timeframe,
+                                  strategyRevision: signal.strategyRevision,
                                   quantity: filledQty,
                                   entryPrice: execPrice,
                                   stopLoss: sl,

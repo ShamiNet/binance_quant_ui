@@ -265,6 +265,7 @@ class CoinInspectionReport {
   final double aiConfidence;
   final double aiThreshold;
   final bool modelLoaded;
+  final int strategyRevision;
   final double entryPrice;
   final double stopLoss;
   final double takeProfit1;
@@ -285,6 +286,7 @@ class CoinInspectionReport {
     required this.aiConfidence,
     required this.aiThreshold,
     required this.modelLoaded,
+    this.strategyRevision = 0,
     required this.entryPrice,
     required this.stopLoss,
     required this.takeProfit1,
@@ -340,6 +342,7 @@ class CoinInspectionReport {
       aiConfidence: _toDouble(json['ai_confidence']),
       aiThreshold: _toDouble(json['ai_threshold'], fallback: 62.0),
       modelLoaded: json['model_loaded'] == true,
+      strategyRevision: (json['strategy_revision'] as num?)?.toInt() ?? 0,
       entryPrice: _toDouble(json['entry_price']),
       stopLoss: _toDouble(json['stop_loss']),
       takeProfit1: _toDouble(json['take_profit_1']),

@@ -13,6 +13,7 @@ class CandlestickChartWidget extends StatefulWidget {
   final double takeProfit1;
   final double takeProfit2;
   final TradeAdvisoryData? advisory;
+  final Widget? advisoryBanner;
 
   const CandlestickChartWidget({
     super.key,
@@ -22,6 +23,7 @@ class CandlestickChartWidget extends StatefulWidget {
     required this.takeProfit1,
     required this.takeProfit2,
     this.advisory,
+    this.advisoryBanner,
   });
 
   @override
@@ -34,11 +36,16 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
   @override
   Widget build(BuildContext context) {
     if (widget.candles.isEmpty) {
-      return const Center(
-        child: Text(
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildAdvisorySlot(),
+          const SizedBox(height: 12),
+          const Center(child: Text(
           'لا توجد بيانات شموع كافية للرسم البياني',
           style: TextStyle(color: Colors.white54),
-        ),
+          )),
+        ],
       );
     }
 
@@ -57,12 +64,18 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildTopLegendAndHoverBar(activeCandle),
-        if (activeCandle.signal != 'HOLD') ...[
-          const SizedBox(height: 5),
-          _buildHoveredSignalExplanationBanner(activeCandle),
-        ],
+        const SizedBox(height: 5),
+        _buildAdvisorySlot(),
+        const SizedBox(height: 5),
+        SizedBox(
+          height: 44,
+          child: activeCandle.signal == 'HOLD'
+              ? null
+              : _buildHoveredSignalExplanationBanner(activeCandle),
+        ),
         const SizedBox(height: 6),
-        Expanded(
+        SizedBox(
+          height: 320,
           child: LayoutBuilder(
             builder: (context, constraints) {
               return MouseRegion(
@@ -106,6 +119,15 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       ],
     );
   }
+
+  Widget _buildAdvisorySlot() => LayoutBuilder(
+    builder: (context, constraints) => SizedBox(
+      height: constraints.maxWidth < 720 ? 285 : 215,
+      child: widget.advisoryBanner == null
+          ? null
+          : SingleChildScrollView(child: widget.advisoryBanner),
+    ),
+  );
 
   Widget _buildHoveredSignalExplanationBanner(CandlePoint c) {
     String title = '';

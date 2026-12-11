@@ -1,6 +1,9 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+#include "secure_credentials.h"
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -25,6 +28,23 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  flutter::MethodChannel<> credentials(
+      flutter_controller_->engine()->messenger(), "quant/credentials",
+      &flutter::StandardMethodCodec::GetInstance());
+  credentials.SetMethodCallHandler([](const flutter::MethodCall<>& call,
+      std::unique_ptr<flutter::MethodResult<>> result) {
+    if (call.method_name() != "load") {
+      result->NotImplemented();
+      return;
+    }
+    std::string payload;
+    if (LoadSecureCredentials(payload)) {
+      result->Success(flutter::EncodableValue(payload));
+      SecureZeroMemory(payload.data(), payload.size());
+    } else {
+      result->Error("credentials_unavailable", "Protected credentials unavailable.");
+    }
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

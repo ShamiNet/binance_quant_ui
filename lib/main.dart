@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
-import 'screens/dashboard_screen.dart';
 
-void main() {
+import 'screens/dashboard_screen.dart';
+import 'services/api_credentials.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ApiCredentials.initialize();
   runApp(const BinanceQuantApp());
 }
 

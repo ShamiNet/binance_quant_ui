@@ -94,12 +94,6 @@ class CoinInspectionTabView extends StatelessWidget {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (currentReport != null) ...[
-            TradeAdvisoryBanner(
-              report: currentReport,
-              isServerOnline: isServerOnline,
-              onBuyPressed: onBuyPressed,
-            ),
-            const SizedBox(height: 10),
             InspectionHeaderSignalCard(report: currentReport),
             const SizedBox(height: 10),
             InspectionMtfConsensusBar(mtf: currentReport.mtfConsensus),
@@ -112,7 +106,6 @@ class CoinInspectionTabView extends StatelessWidget {
               accentColor: Colors.amberAccent,
               showHelpIcon: true,
               child: Container(
-                height: 440,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: const Color(0xFF131722),
@@ -120,6 +113,11 @@ class CoinInspectionTabView extends StatelessWidget {
                   border: Border.all(color: Colors.white12),
                 ),
                 child: CandlestickChartWidget(
+                  advisoryBanner: TradeAdvisoryBanner(
+                    report: currentReport,
+                    isServerOnline: isServerOnline,
+                    onBuyPressed: onBuyPressed,
+                  ),
                   candles: currentReport.candles,
                   entryPrice: currentReport.entryPrice,
                   stopLoss: currentReport.stopLoss,

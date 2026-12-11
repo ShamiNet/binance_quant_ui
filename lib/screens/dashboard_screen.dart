@@ -14,6 +14,8 @@ import '../widgets/info_explain_box.dart';
 import '../widgets/order_dialogs.dart';
 import '../widgets/portfolio_tab_view.dart';
 import '../widgets/signals_tab_view.dart';
+import '../widgets/backtest_tab_view.dart';
+import '../widgets/api_access_button.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -103,6 +105,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     _liveChartTimer?.cancel();
     _inspectSymbolController.dispose();
+    _api.close();
     super.dispose();
   }
 
@@ -322,7 +325,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           backgroundColor: const Color(0xFF0E131D),
           appBar: AppBar(
@@ -332,14 +335,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Icon(Icons.auto_graph, color: Color(0xFFF0B90B)),
                 SizedBox(width: 10),
-                Text(
+                Flexible(child: Text(
                   'منصة التحليل الكمي والذكاء الاصطناعي (Spot Only)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
+                )),
               ],
             ),
             actions: [
-              const ExplainModeSwitch(),
+              ApiAccessButton(onSaved: _refreshDashboard),
+              if (MediaQuery.of(context).size.width > 1050) const ExplainModeSwitch(),
               const SizedBox(width: 10),
               ServerStatusBadge(isServerOnline: _isServerOnline),
               const SizedBox(width: 10),
@@ -376,6 +382,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icon(Icons.fact_check_outlined),
                   text: 'فحص وتقرير عملة',
                 ),
+                Tab(icon: Icon(Icons.query_stats), text: 'الاختبار الرجعي'),
               ],
             ),
           ),
@@ -484,6 +491,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         onOrderSuccess: _loadPortfolio,
                       ),
                     ),
+                    BacktestTabView(apiService: _api),
                   ],
                 ),
               ),

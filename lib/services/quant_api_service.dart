@@ -1,19 +1,29 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/coin_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
+import '../models/backtest_result.dart';
+import 'authenticated_client.dart';
+import 'api_credentials.dart';
+
 
 class QuantApiService {
   final String baseUrl;
 
-  QuantApiService({this.baseUrl = 'http://72.60.80.201:8555'});
+  final http.Client _client;
+  QuantApiService({String? baseUrl, http.Client? client})
+      : baseUrl = baseUrl ?? ApiCredentials.baseUrl,
+        _client = AuthenticatedClient(client);
+
+  void close() => _client.close();
+
 
   Future<bool> checkHealth() async {
     try {
-      final response = await http
+      final response = await _client
           .get(Uri.parse('$baseUrl/health'))
           .timeout(const Duration(seconds: 4));
       return response.statusCode == 200;
@@ -24,7 +34,7 @@ class QuantApiService {
 
   Future<double> getOptimalThreshold(String timeframe) async {
     try {
-      final response = await http
+      final response = await _client
           .get(Uri.parse('$baseUrl/ai/threshold/$timeframe'))
           .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
@@ -39,7 +49,7 @@ class QuantApiService {
     required String timeframe,
     int limit = 3555,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/ai/train'),
           headers: {'Content-Type': 'application/json'},
@@ -58,7 +68,7 @@ class QuantApiService {
   }
 
   Future<dynamic> getAiTrainingStatus() async {
-    final response = await http
+    final response = await _client
         .get(Uri.parse('$baseUrl/ai/train/status'))
         .timeout(const Duration(seconds: 5));
     if (response.statusCode == 200) {
@@ -72,7 +82,7 @@ class QuantApiService {
     required String timeframe,
     double? minAiConfidence,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/coin/inspect'),
           headers: {'Content-Type': 'application/json'},
@@ -97,7 +107,7 @@ class QuantApiService {
     double? minAiConfidence,
     required bool notifyTelegram,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/scanner/run'),
           headers: {'Content-Type': 'application/json'},
@@ -129,7 +139,7 @@ class QuantApiService {
   }
 
   Future<List<SpotSignal>> getSignalsHistory({int limit = 25}) async {
-    final response = await http
+    final response = await _client
         .get(Uri.parse('$baseUrl/signals/history?limit=$limit'))
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) return [];
@@ -141,7 +151,7 @@ class QuantApiService {
   }
 
   Future<double> getTestnetBalance() async {
-    final response = await http
+    final response = await _client
         .get(Uri.parse('$baseUrl/testnet/balance'))
         .timeout(const Duration(seconds: 10));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -152,7 +162,7 @@ class QuantApiService {
   }
 
   Future<PortfolioSummary> getTestnetPortfolio() async {
-    final response = await http
+    final response = await _client
         .get(Uri.parse('$baseUrl/testnet/portfolio'))
         .timeout(const Duration(seconds: 15));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -163,7 +173,7 @@ class QuantApiService {
   }
 
   Future<TradeLedgerSummary> getTradeLedger({int limit = 50}) async {
-    final response = await http
+    final response = await _client
         .get(Uri.parse('$baseUrl/testnet/trades?limit=$limit'))
         .timeout(const Duration(seconds: 10));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -177,7 +187,7 @@ class QuantApiService {
     required String symbol,
     required double usdtAmount,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/testnet/execute-buy'),
           headers: {'Content-Type': 'application/json'},
@@ -200,7 +210,7 @@ class QuantApiService {
     required String symbol,
     double? quantity,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/testnet/execute-sell'),
           headers: {'Content-Type': 'application/json'},
@@ -225,7 +235,7 @@ class QuantApiService {
     required double stopLoss,
     double riskPct = 1.5,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/risk/position-size'),
           headers: {'Content-Type': 'application/json'},
@@ -246,7 +256,7 @@ class QuantApiService {
   }
 
   Future<dynamic> getPositionGuardStatus() async {
-    final response = await http
+    final response = await _client
         .get(Uri.parse('$baseUrl/risk/guard/status'))
         .timeout(const Duration(seconds: 8));
     if (response.statusCode == 200) {
@@ -265,8 +275,10 @@ class QuantApiService {
     bool breakEvenEnabled = true,
     bool trailingStopEnabled = true,
     double trailingStopPct = 1.2,
+    String? timeframe,
+    int strategyRevision = 0,
   }) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/risk/guard/register'),
           headers: {'Content-Type': 'application/json'},
@@ -280,6 +292,8 @@ class QuantApiService {
             'break_even_enabled': breakEvenEnabled,
             'trailing_stop_enabled': trailingStopEnabled,
             'trailing_stop_pct': trailingStopPct,
+            'timeframe': timeframe,
+            'strategy_revision': strategyRevision,
           }),
         )
         .timeout(const Duration(seconds: 10));
@@ -293,13 +307,13 @@ class QuantApiService {
 
   Future<void> removeGuardedPosition(String symbol) async {
     final encoded = Uri.encodeComponent(symbol);
-    await http
+    await _client
         .delete(Uri.parse('$baseUrl/risk/guard/$encoded'))
         .timeout(const Duration(seconds: 8));
   }
 
   Future<bool> togglePositionGuard(bool enabled) async {
-    final response = await http
+    final response = await _client
         .post(
           Uri.parse('$baseUrl/risk/guard/toggle'),
           headers: {'Content-Type': 'application/json'},
@@ -312,4 +326,85 @@ class QuantApiService {
     }
     return enabled;
   }
+
+
+  Future<PortfolioBacktestResult> runPortfolioBacktest({
+    required List<String> symbols,
+    required String timeframe,
+    required int candles,
+    required double initialCapital,
+    required double tradeAmountUsdt,
+    required bool useAiFilter,
+    double? minAiConfidence,
+    double slMult = 1.4,
+    double tpMult = 2.2,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/backtest/portfolio'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbols': symbols,
+            'timeframe': timeframe,
+            'candles': candles,
+            'initial_capital': initialCapital,
+            'trade_amount_usdt': tradeAmountUsdt,
+            'use_ai_filter': useAiFilter,
+            'min_ai_confidence': minAiConfidence,
+            'sl_mult': slMult,
+            'tp_mult': tpMult,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if ((response.statusCode ~/ 10) != 20) {
+      throw Exception(data['detail'] ?? 'فشل تنفيذ الاختبار الرجعي');
+    }
+    return PortfolioBacktestResult.fromJson(data);
+  }
+
+  Future<List<OptimizeConfigItem>> optimizeSymbolStrategy({
+    required String symbol,
+    required String timeframe,
+    required int candles,
+    required double initialCapital,
+    required double tradeAmountUsdt,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/backtest/optimize'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbol': symbol,
+            'timeframe': timeframe,
+            'candles': candles,
+            'initial_capital': initialCapital,
+            'trade_amount_usdt': tradeAmountUsdt,
+          }),
+        )
+        .timeout(const Duration(seconds: 65));
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if ((response.statusCode ~/ 10) != 20) {
+      throw Exception(data['detail'] ?? 'فشل تحسين الاستراتيجية');
+    }
+    return (data['best_configs'] as List<dynamic>? ?? [])
+        .map((e) => OptimizeConfigItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> runWalkForward({required String symbol,
+      required String timeframe, int candles = 1555}) async {
+    final response = await _client.post(Uri.parse('$baseUrl/backtest/walk-forward'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'symbol': symbol, 'timeframe': timeframe, 'candles': candles}),
+    ).timeout(const Duration(seconds: 125));
+    final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if ((response.statusCode ~/ 10) != 20) {
+      throw Exception(data['detail'] ?? 'تعذر التحقق الزمني.');
+    }
+    return data;
+  }
+
 }

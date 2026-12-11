@@ -29,6 +29,7 @@ SpotSignal reportToSpotSignal(CoinInspectionReport r) {
   return SpotSignal.fromJson({
     'symbol': r.symbol,
     'timeframe': r.timeframe,
+    'strategy_revision': r.strategyRevision,
     'candle_time': r.candles.isNotEmpty ? r.candles.last.time : 'الآن',
     'entry_price': entry,
     'stop_loss': sl,

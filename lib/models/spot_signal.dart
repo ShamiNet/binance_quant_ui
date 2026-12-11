@@ -12,6 +12,7 @@ class SpotSignal {
   final double volumeRatio;
   final double? aiConfidencePct;
   final List<String> reasons;
+  final int strategyRevision;
 
   SpotSignal({
     required this.symbol,
@@ -27,6 +28,7 @@ class SpotSignal {
     required this.volumeRatio,
     this.aiConfidencePct,
     required this.reasons,
+    this.strategyRevision = 0,
   });
 
   factory SpotSignal.fromJson(Map<String, dynamic> json) {
@@ -46,6 +48,7 @@ class SpotSignal {
 
     return SpotSignal(
       symbol: json['symbol'] as String,
+      strategyRevision: (json['strategy_revision'] as num?)?.toInt() ?? 0,
       timeframe: json['timeframe'] as String,
       candleTime: json['candle_time'] as String,
       entryPrice: entry,
