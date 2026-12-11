@@ -16,6 +16,7 @@ import '../widgets/portfolio_tab_view.dart';
 import '../widgets/signals_tab_view.dart';
 import '../widgets/backtest_tab_view.dart';
 import '../widgets/api_access_button.dart';
+import '../widgets/auto_training_panel.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -325,7 +326,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 5,
+        length: 6,
         child: Scaffold(
           backgroundColor: const Color(0xFF0E131D),
           appBar: AppBar(
@@ -383,6 +384,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   text: 'فحص وتقرير عملة',
                 ),
                 Tab(icon: Icon(Icons.query_stats), text: 'الاختبار الرجعي'),
+                Tab(icon: Icon(Icons.model_training), text: 'حالة التدريب'),
               ],
             ),
           ),
@@ -492,6 +494,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                     BacktestTabView(apiService: _api),
+                    const AutoTrainingTab(),
                   ],
                 ),
               ),
@@ -502,3 +505,5 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
+
+
