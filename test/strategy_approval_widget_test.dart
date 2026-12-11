@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ void main() {
     WidgetTester tester, {
     required bool fail,
     required List<String> methods,
+    Completer<http.Response>? approvalResponse,
   }) async {
     final service = StrategyApiService(
       'https://quant.example',
@@ -21,6 +23,7 @@ void main() {
         if (req.method == 'GET') {
           return http.Response('{"params":null}', 20 * 10);
         }
+        if (approvalResponse != null) return approvalResponse.future;
         return http.Response(
           jsonEncode(
             fail
@@ -50,7 +53,9 @@ void main() {
       ),
     );
     await tester.tap(find.text('اعتماد الاستراتيجية'));
-    await tester.pumpAndSettle();
+    // The pending button spinner animates while its approval dialog is open.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
   }
 
   testWidgets('cancelling approval does not write parameters', (tester) async {
@@ -58,7 +63,8 @@ void main() {
     await mount(tester, fail: false, methods: methods);
     expect(find.textContaining('BTC/USDT'), findsOneWidget);
     await tester.tap(find.text('إلغاء'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(methods, ['GET']);
   });
 
@@ -66,11 +72,23 @@ void main() {
     tester,
   ) async {
     final methods = <String>[];
-    await mount(tester, fail: false, methods: methods);
+    final response = Completer<http.Response>();
+    await mount(
+      tester,
+      fail: false,
+      methods: methods,
+      approvalResponse: response,
+    );
     await tester.enterText(find.byType(TextField), 'session-secret');
     await tester.pump();
     await tester.tap(find.text('اعتماد للإشارات الجديدة'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(methods, ['GET', 'POST']);
+    expect(find.textContaining('تم اعتماد'), findsNothing);
+    response.complete(http.Response('{"params":{"revision":1}}', 20 * 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('تم اعتماد الإصدار 1'), findsOneWidget);
     expect(methods, ['GET', 'POST']);
   });
@@ -83,8 +101,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'session-secret');
     await tester.pump();
     await tester.tap(find.text('اعتماد للإشارات الجديدة'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Revision conflict'), findsOneWidget);
     expect(find.textContaining('تم اعتماد'), findsNothing);
+    expect(methods, ['GET', 'POST']);
   });
 }

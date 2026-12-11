@@ -24,10 +24,11 @@ class GuardedPositionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pos = position;
-    final isProfit = pos.unrealizedPnlUsdt >= 0;
+    final isProfit = (pos.unrealizedPnlUsdt ?? 0) >= 0;
     final pnlColor = isProfit ? QuantTheme.emerald : QuantTheme.crimson;
-    final change24hColor =
-        pos.change24hPct >= 0 ? QuantTheme.emerald : QuantTheme.crimson;
+    final change24hColor = (pos.change24hPct ?? 0) >= 0
+        ? QuantTheme.emerald
+        : QuantTheme.crimson;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -88,10 +89,14 @@ class GuardedPositionCard extends StatelessWidget {
                         QuantTheme.amber,
                       ),
                     if (pos.breakEvenTriggered)
-                      _badge('Break-Even مؤمّن', QuantTheme.cyan, fillAlpha: 0.16)
+                      _badge(
+                        'Break-Even مؤمّن',
+                        QuantTheme.cyan,
+                        fillAlpha: 0.16,
+                      )
                     else if (pos.breakEvenEnabled)
                       _badge(
-                        'BE عند ${formatCryptoPrice(pos.breakEvenTriggerPrice)} (${pos.distanceToBePct.toStringAsFixed(2)}%)',
+                        'BE عند ${formatCryptoPrice(pos.breakEvenTriggerPrice)} (${pos.distanceToBePct.fixed(2)}%)',
                         QuantTheme.muted,
                       ),
                     if (pos.trailingStopEnabled)
@@ -118,7 +123,7 @@ class GuardedPositionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '${isProfit ? '+' : ''}\$${pos.unrealizedPnlUsdt.toStringAsFixed(2)}',
+                      pos.unrealizedPnlUsdt.money(signed: true),
                       textDirection: TextDirection.ltr,
                       style: QuantTheme.tabularNumberStyle(
                         color: pnlColor,
@@ -127,7 +132,7 @@ class GuardedPositionCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${isProfit ? '+' : ''}${pos.unrealizedPnlPct.toStringAsFixed(2)}%',
+                      pos.unrealizedPnlPct.percent(signed: true),
                       textDirection: TextDirection.ltr,
                       style: QuantTheme.tabularNumberStyle(
                         color: pnlColor,
@@ -162,8 +167,8 @@ class GuardedPositionCard extends StatelessWidget {
               final columns = constraints.maxWidth >= 920
                   ? 4
                   : constraints.maxWidth >= 500
-                      ? 2
-                      : 1;
+                  ? 2
+                  : 1;
               const spacing = 9.0;
               final itemWidth =
                   (constraints.maxWidth - (columns - 1) * spacing) / columns;
@@ -181,7 +186,7 @@ class GuardedPositionCard extends StatelessWidget {
                     ),
                     _kvRow(
                       'القيمة الحالية',
-                      '\$${pos.currentValueUsdt.toStringAsFixed(2)}',
+                      pos.currentValueUsdt.money(),
                       valueColor: pnlColor,
                     ),
                   ],
@@ -192,18 +197,18 @@ class GuardedPositionCard extends StatelessWidget {
                   accent: QuantTheme.emerald,
                   rows: [
                     _kvRow(
-                      'TP1 (+${pos.distanceToTp1Pct.toStringAsFixed(2)}%)',
+                      'TP1 (${pos.distanceToTp1Pct.fixed(2)}%)',
                       '${formatCryptoPrice(pos.takeProfit1)} (+\$${pos.potentialProfitTp1Usdt.toStringAsFixed(2)})',
                       valueColor: QuantTheme.emerald,
                     ),
                     _kvRow(
-                      'TP2 (+${pos.distanceToTp2Pct.toStringAsFixed(2)}%)',
+                      'TP2 (${pos.distanceToTp2Pct.fixed(2)}%)',
                       '${formatCryptoPrice(pos.takeProfit2)} (+\$${pos.potentialProfitTp2Usdt.toStringAsFixed(2)})',
                       valueColor: QuantTheme.cyan,
                     ),
                     _kvRow(
                       'تقدم المسار',
-                      '${pos.rangeProgressPct.toStringAsFixed(1)}% نحو TP1',
+                      '${pos.rangeProgressPct.fixed(1)}% نحو TP1',
                     ),
                   ],
                 ),
@@ -213,13 +218,13 @@ class GuardedPositionCard extends StatelessWidget {
                   accent: QuantTheme.amber,
                   rows: [
                     _kvRow(
-                      'SL المحدّث (-${pos.distanceToSlPct.toStringAsFixed(2)}%)',
+                      'SL المحدّث (${pos.distanceToSlPct.fixed(2)}%)',
                       formatCryptoPrice(pos.stopLoss),
                       valueColor: QuantTheme.amber,
                     ),
                     _kvRow(
-                      'أعلى قمة (+${pos.maxRunupPct.toStringAsFixed(2)}%)',
-                      '${formatCryptoPrice(pos.highestPrice)} (-${pos.drawdownFromPeakPct.toStringAsFixed(2)}%)',
+                      'أعلى قمة (+${pos.maxRunupPct.fixed(2)}%)',
+                      '${(pos.highestPrice == null ? 'غير متاح' : formatCryptoPrice(pos.highestPrice!))} (-${pos.drawdownFromPeakPct.fixed(2)}%)',
                     ),
                     _kvRow(
                       pos.lockedProfitUsdt > 0
@@ -241,19 +246,19 @@ class GuardedPositionCard extends StatelessWidget {
                   rows: [
                     _kvRow(
                       'تغير 24س',
-                      '${pos.change24hPct >= 0 ? '+' : ''}${pos.change24hPct.toStringAsFixed(2)}%',
+                      pos.change24hPct.percent(signed: true),
                       valueColor: change24hColor,
                     ),
                     _kvRow(
                       'نطاق 24س',
-                      pos.high24h > 0
-                          ? '${formatCryptoPrice(pos.low24h)} - ${formatCryptoPrice(pos.high24h)}'
+                      (pos.high24h ?? 0) > 0
+                          ? '${(pos.low24h == null ? 'غير متاح' : formatCryptoPrice(pos.low24h!))} - ${(pos.high24h == null ? 'غير متاح' : formatCryptoPrice(pos.high24h!))}'
                           : '--',
                     ),
                     _kvRow(
                       'السيولة / السبريد',
-                      pos.quoteVolume24h > 0
-                          ? '${_formatCompactUsdt(pos.quoteVolume24h)} | ${pos.spreadPct.toStringAsFixed(3)}%'
+                      (pos.quoteVolume24h ?? 0) > 0
+                          ? '${_formatCompactUsdt(pos.quoteVolume24h!)} | ${pos.spreadPct.fixed(3)}%'
                           : '--',
                     ),
                   ],
@@ -275,8 +280,17 @@ class GuardedPositionCard extends StatelessWidget {
   }
 
   Widget _buildPriceRangeBar(GuardedPosition pos, Color pnlColor) {
-    final progress = (pos.rangeProgressPct / 100.0).clamp(0.0, 1.0);
-    final entryPos = (pos.entryMarkerPct / 100.0).clamp(0.05, 0.95);
+    if (pos.rangeProgressPct == null) {
+      return const Text(
+        'السعر الحالي وتقدم المسار: غير متاح',
+        style: TextStyle(color: QuantTheme.muted),
+      );
+    }
+    final progress = ((pos.rangeProgressPct ?? 0) / (10.0 * 10)).clamp(
+      0.0,
+      1.0,
+    );
+    final entryPos = (pos.entryMarkerPct / (10.0 * 10)).clamp(0.05, 0.95);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -300,7 +314,7 @@ class GuardedPositionCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'الدخول: ${formatCryptoPrice(pos.entryPrice)}  •  الحالي: ${formatCryptoPrice(pos.lastPrice)}',
+                'الدخول: ${formatCryptoPrice(pos.entryPrice)}  •  الحالي: ${(pos.lastPrice == null ? 'غير متاح' : formatCryptoPrice(pos.lastPrice!))}',
                 textDirection: TextDirection.ltr,
                 style: QuantTheme.tabularNumberStyle(
                   color: QuantTheme.textPrimary,

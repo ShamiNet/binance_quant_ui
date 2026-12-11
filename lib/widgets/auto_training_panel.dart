@@ -134,9 +134,14 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
                   ),
                 ),
                 SizedBox(width: 12),
-                Text(
-                  'جارٍ تحميل حالة التدريب…',
-                  style: TextStyle(color: QuantTheme.textSecondary),
+                Flexible(
+                  child: Text(
+                    'جارٍ تحميل حالة التدريب…',
+                    style: TextStyle(
+                      color: QuantTheme.textSecondary,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -210,16 +215,16 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
     required String label,
     required String value,
   }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Icon(icon, size: 15, color: accent),
-        const SizedBox(width: 6),
         Text(
           label,
           style: const TextStyle(color: QuantTheme.muted, fontSize: 12),
         ),
-        const SizedBox(width: 6),
         Text(
           value,
           textDirection: TextDirection.ltr,

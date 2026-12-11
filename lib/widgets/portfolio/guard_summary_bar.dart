@@ -10,7 +10,7 @@ class GuardSummaryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pnlPos = summary.totalUnrealizedPnlUsdt >= 0;
+    final pnlPos = (summary.totalUnrealizedPnlUsdt ?? 0) >= 0;
     final pnlColor = pnlPos ? QuantTheme.emerald : QuantTheme.crimson;
     final hasLocked = summary.totalLockedProfitUsdt > 0;
 
@@ -19,17 +19,16 @@ class GuardSummaryBar extends StatelessWidget {
         icon: Icons.account_balance_wallet_outlined,
         accent: QuantTheme.cyan,
         label: 'القيمة المراقبة الحالية',
-        primary: '\$${summary.totalCurrentValueUsdt.toStringAsFixed(2)}',
-        secondary: 'رأس المال: \$${summary.totalInvestedUsdt.toStringAsFixed(2)}',
+        primary: summary.totalCurrentValueUsdt.money(),
+        secondary:
+            'رأس المال: \$${summary.totalInvestedUsdt.toStringAsFixed(2)}',
       ),
       _kpiCard(
         icon: pnlPos ? Icons.trending_up_rounded : Icons.trending_down_rounded,
         accent: pnlColor,
         label: 'الربح / الخسارة العائمة',
-        primary:
-            '${pnlPos ? '+' : ''}\$${summary.totalUnrealizedPnlUsdt.toStringAsFixed(2)}',
-        secondary:
-            '${pnlPos ? '+' : ''}${summary.totalUnrealizedPnlPct.toStringAsFixed(2)}%',
+        primary: summary.totalUnrealizedPnlUsdt.money(signed: true),
+        secondary: summary.totalUnrealizedPnlPct.percent(signed: true),
       ),
       _kpiCard(
         icon: hasLocked ? Icons.verified_user_outlined : Icons.shield_outlined,
@@ -39,16 +38,16 @@ class GuardSummaryBar extends StatelessWidget {
             ? '+\$${summary.totalLockedProfitUsdt.toStringAsFixed(2)}'
             : '\$${summary.totalAtRiskUsdt.toStringAsFixed(2)}',
         secondary:
-            'BE مؤمّن: ${summary.breakEvenProtectedCount}  |  Trailing: ${summary.trailingActiveCount}',
+            'المخاطرة: ${summary.totalAtRiskUsdt.toStringAsFixed(2)} | BE: ${summary.breakEvenProtectedCount} | Trailing: ${summary.trailingActiveCount}',
       ),
       _kpiCard(
         icon: Icons.flag_outlined,
         accent: QuantTheme.violet,
         label: 'الربح المستهدف (TP1)',
         primary: '+\$${summary.totalPotentialTp1Usdt.toStringAsFixed(2)}',
-        secondary: summary.closedCount > 0
-            ? 'مغلقة: ${summary.closedCount} (${summary.closedWinRatePct.toStringAsFixed(0)}% فوز)'
-            : 'في انتظار تحقق الأهداف',
+        secondary: (summary.closedCount ?? 0) > 0
+            ? 'مغلقة: ${summary.closedCount} (${summary.closedWinRatePct.fixed(0)}% فوز)'
+            : 'إحصاءات الإغلاق: غير متاحة',
       ),
     ];
 
@@ -57,8 +56,8 @@ class GuardSummaryBar extends StatelessWidget {
         final columns = constraints.maxWidth >= 920
             ? 4
             : constraints.maxWidth >= 520
-                ? 2
-                : 1;
+            ? 2
+            : 1;
         const spacing = 10.0;
         final itemWidth =
             (constraints.maxWidth - (columns - 1) * spacing) / columns;

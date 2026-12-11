@@ -89,8 +89,10 @@ void main() {
         find.textContaining('إحكام العينات المختارة لم يجتز شروط الاعتماد'),
         findsOneWidget,
       );
-      expect(find.textContaining('متوسط الإحكام: 0.6'), findsOneWidget);
-      expect(find.textContaining('عدد العينات: 125'), findsOneWidget);
+      expect(find.text('متوسط الإحكام'), findsOneWidget);
+      expect(find.text('0.6'), findsOneWidget);
+      expect(find.text('عدد العينات'), findsOneWidget);
+      expect(find.text('125'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

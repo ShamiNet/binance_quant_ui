@@ -83,6 +83,16 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
   @override
   void didUpdateWidget(covariant CandlestickChartWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (SuperchartMath.normalizeSymbol(oldWidget.symbol) !=
+            SuperchartMath.normalizeSymbol(widget.symbol) ||
+        oldWidget.timeframe.trim() != widget.timeframe.trim()) {
+      _drawings.clear();
+      _draftDrawing = null;
+      _selectedDrawingId = null;
+      _hoveredVisibleIndex = null;
+      _cursorY = null;
+      _isDraggingChart = false;
+    }
     if (!identical(oldWidget.candles, widget.candles) ||
         oldWidget.candles.length != widget.candles.length ||
         !identical(oldWidget.userTrades, widget.userTrades) ||
@@ -103,6 +113,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
 
   void _recomputeSeries() {
     _computedSeries = SuperchartMath.computeSeries(widget.candles);
+    _remapDrawingAnchors();
     _matchedUserTrades = widget.symbol.isEmpty
         ? const []
         : SuperchartMath.matchUserTradesToCandles(
@@ -124,6 +135,43 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     _visibleCount = _visibleCount.clamp(minVis, maxVis).toInt();
     final int maxOffset = math.max(0, total - _visibleCount);
     _rightOffset = _rightOffset.clamp(0, maxOffset).toInt();
+  }
+
+  void _remapDrawingAnchors() {
+    final indices = <int, int>{};
+    for (final candle in _computedSeries) {
+      final timestamp = SuperchartMath.candleEpochMs(candle.raw.timestamp);
+      if (timestamp > 0) indices[timestamp] = candle.globalIndex;
+    }
+    ChartAnchor? remapAnchor(ChartAnchor anchor) {
+      final index = indices[anchor.candleTimestampMs];
+      if (index == null) return null;
+      return ChartAnchor(
+        candleIndex: index,
+        candleTimestampMs: anchor.candleTimestampMs,
+        price: anchor.price,
+      );
+    }
+
+    ChartDrawing? remapDrawing(ChartDrawing drawing) {
+      final start = remapAnchor(drawing.start);
+      final end = drawing.end == null ? null : remapAnchor(drawing.end!);
+      // Missing candles must never inherit another candle's index.
+      if (start == null || (drawing.end != null && end == null)) return null;
+      return drawing.copyWith(start: start, end: end);
+    }
+
+    final remapped = _drawings
+        .map(remapDrawing)
+        .whereType<ChartDrawing>()
+        .toList();
+    _drawings
+      ..clear()
+      ..addAll(remapped);
+    if (_draftDrawing != null) _draftDrawing = remapDrawing(_draftDrawing!);
+    if (!_drawings.any((drawing) => drawing.id == _selectedDrawingId)) {
+      _selectedDrawingId = null;
+    }
   }
 
   void _zoomBy(int deltaCandles) {
@@ -180,6 +228,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
 
     return ChartAnchor(
       candleIndex: startIndex + visIdx,
+      candleTimestampMs: SuperchartMath.candleEpochMs(candle.raw.timestamp),
       price: snappedPrice,
     );
   }

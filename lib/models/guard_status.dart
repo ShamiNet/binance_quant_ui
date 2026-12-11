@@ -1,23 +1,55 @@
-double _asDouble(dynamic v, [double fallback = 0.0]) =>
-    (v is num) ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? fallback;
+double? _finite(dynamic v) {
+  final n = v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '');
+  return n != null && n.isFinite ? n : null;
+}
 
-int _asInt(dynamic v, [int fallback = 0]) =>
-    (v is num) ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? fallback;
+double _asDouble(dynamic v, [double fallback = 0.0]) => _finite(v) ?? fallback;
+double? _positive(dynamic v) {
+  final n = _finite(v);
+  return n != null && n > 0 ? n : null;
+}
+
+const _percent = 10.0 * 10;
+double? _sum(Iterable<double?> values) => values.any((v) => v == null)
+    ? null
+    : values.fold<double>(0, (a, v) => a + v!);
+
+extension GuardNumberText on double? {
+  String fixed(int digits) => this?.toStringAsFixed(digits) ?? 'غير متاح';
+  String money({bool signed = false}) {
+    final value = this;
+    if (value == null) return 'غير متاح';
+    final sign = value < 0
+        ? '-'
+        : signed
+        ? '+'
+        : '';
+    return '$sign\$${value.abs().toStringAsFixed(2)}';
+  }
+
+  String percent({bool signed = false}) {
+    final value = this;
+    if (value == null) return 'غير متاح';
+    return '${signed && value >= 0 ? '+' : ''}${value.toStringAsFixed(2)}%';
+  }
+}
+
+int _asInt(dynamic v, [int fallback = 0]) => _finite(v)?.toInt() ?? fallback;
 
 class GuardPortfolioSummary {
   final int activeCount;
   final double totalInvestedUsdt;
-  final double totalCurrentValueUsdt;
-  final double totalUnrealizedPnlUsdt;
-  final double totalUnrealizedPnlPct;
+  final double? totalCurrentValueUsdt;
+  final double? totalUnrealizedPnlUsdt;
+  final double? totalUnrealizedPnlPct;
   final double totalAtRiskUsdt;
   final double totalLockedProfitUsdt;
   final double totalPotentialTp1Usdt;
   final int breakEvenProtectedCount;
   final int trailingActiveCount;
-  final int closedCount;
-  final double realizedPnlUsdt;
-  final double closedWinRatePct;
+  final int? closedCount;
+  final double? realizedPnlUsdt;
+  final double? closedWinRatePct;
 
   const GuardPortfolioSummary({
     required this.activeCount,
@@ -39,17 +71,17 @@ class GuardPortfolioSummary {
     return GuardPortfolioSummary(
       activeCount: _asInt(json['active_count']),
       totalInvestedUsdt: _asDouble(json['total_invested_usdt']),
-      totalCurrentValueUsdt: _asDouble(json['total_current_value_usdt']),
-      totalUnrealizedPnlUsdt: _asDouble(json['total_unrealized_pnl_usdt']),
-      totalUnrealizedPnlPct: _asDouble(json['total_unrealized_pnl_pct']),
+      totalCurrentValueUsdt: _finite(json['total_current_value_usdt']),
+      totalUnrealizedPnlUsdt: _finite(json['total_unrealized_pnl_usdt']),
+      totalUnrealizedPnlPct: _finite(json['total_unrealized_pnl_pct']),
       totalAtRiskUsdt: _asDouble(json['total_at_risk_usdt']),
       totalLockedProfitUsdt: _asDouble(json['total_locked_profit_usdt']),
       totalPotentialTp1Usdt: _asDouble(json['total_potential_tp1_usdt']),
       breakEvenProtectedCount: _asInt(json['break_even_protected_count']),
       trailingActiveCount: _asInt(json['trailing_active_count']),
-      closedCount: _asInt(json['closed_count']),
-      realizedPnlUsdt: _asDouble(json['realized_pnl_usdt']),
-      closedWinRatePct: _asDouble(json['closed_win_rate_pct']),
+      closedCount: _finite(json['closed_count'])?.toInt(),
+      realizedPnlUsdt: _finite(json['realized_pnl_usdt']),
+      closedWinRatePct: _finite(json['closed_win_rate_pct']),
     );
   }
 }
@@ -64,43 +96,43 @@ class GuardedPosition {
   final double stopLoss;
   final double takeProfit1;
   final double takeProfit2;
-  final double highestPrice;
-  final double lowestPrice;
-  final double lastPrice;
+  final double? highestPrice;
+  final double? lowestPrice;
+  final double? lastPrice;
   final double entryValueUsdt;
-  final double currentValueUsdt;
-  final double unrealizedPnlUsdt;
-  final double unrealizedPnlPct;
+  final double? currentValueUsdt;
+  final double? unrealizedPnlUsdt;
+  final double? unrealizedPnlPct;
   final double initialRiskUsdt;
   final double atRiskUsdt;
   final double lockedProfitUsdt;
   final double potentialProfitTp1Usdt;
   final double potentialProfitTp2Usdt;
   final double riskRewardRatio;
-  final double distanceToTp1Pct;
-  final double distanceToTp2Pct;
-  final double distanceToSlPct;
-  final double rangeProgressPct;
+  final double? distanceToTp1Pct;
+  final double? distanceToTp2Pct;
+  final double? distanceToSlPct;
+  final double? rangeProgressPct;
   final double entryMarkerPct;
   final bool breakEvenEnabled;
   final bool breakEvenTriggered;
   final double breakEvenTriggerPrice;
-  final double distanceToBePct;
+  final double? distanceToBePct;
   final bool trailingStopEnabled;
   final double trailingStopPct;
-  final double trailingStopCandidate;
-  final double maxRunupPct;
-  final double maxDrawdownPct;
-  final double drawdownFromPeakPct;
-  final int elapsedSeconds;
+  final double? trailingStopCandidate;
+  final double? maxRunupPct;
+  final double? maxDrawdownPct;
+  final double? drawdownFromPeakPct;
+  final int? elapsedSeconds;
   final String elapsedHuman;
-  final double change24hPct;
-  final double high24h;
-  final double low24h;
-  final double quoteVolume24h;
-  final double bidPrice;
-  final double askPrice;
-  final double spreadPct;
+  final double? change24hPct;
+  final double? high24h;
+  final double? low24h;
+  final double? quoteVolume24h;
+  final double? bidPrice;
+  final double? askPrice;
+  final double? spreadPct;
   final String createdAt;
   final String updatedAt;
 
@@ -157,10 +189,26 @@ class GuardedPosition {
 
   factory GuardedPosition.fromJson(Map<String, dynamic> json) {
     final entry = _asDouble(json['entry_price']);
-    final qty = _asDouble(json['quantity']);
-    final last = _asDouble(json['last_price'], entry);
+    final qty = _positive(json['quantity']) ?? 0;
+    final last = _positive(json['last_price']);
     final entryVal = _asDouble(json['entry_value_usdt'], qty * entry);
-    final currVal = _asDouble(json['current_value_usdt'], qty * last);
+    final currVal =
+        _finite(json['current_value_usdt']) ??
+        (last == null ? null : qty * last);
+    final sl = _asDouble(json['stop_loss']);
+    final initialSl = _asDouble(json['initial_stop_loss'], sl);
+    final tp1 = _asDouble(json['take_profit_1']);
+    final tp2 = _asDouble(json['take_profit_2']);
+    final risk = ((entry - initialSl) * qty).clamp(0.0, double.infinity);
+    final pnl =
+        _finite(json['unrealized_pnl_usdt']) ??
+        (currVal == null ? null : currVal - entryVal);
+    final highest = _positive(json['highest_price']);
+    final be = entry + (tp1 - entry) / 2;
+    double? distance(double price) =>
+        last == null ? null : (price - last) / last * _percent;
+    double? metric(String key, double? fallback) =>
+        _finite(json[key]) ?? fallback;
 
     return GuardedPosition(
       symbol: (json['symbol'] ?? '').toString(),
@@ -168,47 +216,91 @@ class GuardedPosition {
       strategyRevision: _asInt(json['strategy_revision']),
       quantity: qty,
       entryPrice: entry,
-      initialStopLoss: _asDouble(json['initial_stop_loss'], _asDouble(json['stop_loss'])),
+      initialStopLoss: _asDouble(
+        json['initial_stop_loss'],
+        _asDouble(json['stop_loss']),
+      ),
       stopLoss: _asDouble(json['stop_loss']),
       takeProfit1: _asDouble(json['take_profit_1']),
       takeProfit2: _asDouble(json['take_profit_2']),
-      highestPrice: _asDouble(json['highest_price'], last),
-      lowestPrice: _asDouble(json['lowest_price'], last),
+      highestPrice: highest,
+      lowestPrice: _positive(json['lowest_price']),
       lastPrice: last,
       entryValueUsdt: entryVal,
       currentValueUsdt: currVal,
-      unrealizedPnlUsdt: _asDouble(json['unrealized_pnl_usdt'], currVal - entryVal),
-      unrealizedPnlPct: _asDouble(json['unrealized_pnl_pct']),
-      initialRiskUsdt: _asDouble(json['initial_risk_usdt']),
-      atRiskUsdt: _asDouble(json['at_risk_usdt']),
-      lockedProfitUsdt: _asDouble(json['locked_profit_usdt']),
-      potentialProfitTp1Usdt: _asDouble(json['potential_profit_tp1_usdt']),
-      potentialProfitTp2Usdt: _asDouble(json['potential_profit_tp2_usdt']),
-      riskRewardRatio: _asDouble(json['risk_reward_ratio']),
-      distanceToTp1Pct: _asDouble(json['distance_to_tp1_pct']),
-      distanceToTp2Pct: _asDouble(json['distance_to_tp2_pct']),
-      distanceToSlPct: _asDouble(json['distance_to_sl_pct']),
-      rangeProgressPct: _asDouble(json['range_progress_pct'], 50.0).clamp(0.0, 100.0),
-      entryMarkerPct: _asDouble(json['entry_marker_pct'], 35.0).clamp(0.0, 100.0),
+      unrealizedPnlUsdt: pnl,
+      unrealizedPnlPct: metric(
+        'unrealized_pnl_pct',
+        pnl == null || entryVal <= 0 ? null : pnl / entryVal * _percent,
+      ),
+      initialRiskUsdt: metric('initial_risk_usdt', risk)!,
+      atRiskUsdt: metric(
+        'at_risk_usdt',
+        ((entry - sl) * qty).clamp(0.0, double.infinity),
+      )!,
+      lockedProfitUsdt: metric(
+        'locked_profit_usdt',
+        ((sl - entry) * qty).clamp(0.0, double.infinity),
+      )!,
+      potentialProfitTp1Usdt: metric(
+        'potential_profit_tp1_usdt',
+        (tp1 - entry) * qty,
+      )!,
+      potentialProfitTp2Usdt: metric(
+        'potential_profit_tp2_usdt',
+        (tp2 - entry) * qty,
+      )!,
+      riskRewardRatio: metric(
+        'risk_reward_ratio',
+        risk > 0 ? (tp1 - entry) * qty / risk : 0,
+      )!,
+      distanceToTp1Pct: metric('distance_to_tp1_pct', distance(tp1)),
+      distanceToTp2Pct: metric('distance_to_tp2_pct', distance(tp2)),
+      distanceToSlPct: metric(
+        'distance_to_sl_pct',
+        last == null ? null : (last - sl) / last * _percent,
+      ),
+      rangeProgressPct: metric(
+        'range_progress_pct',
+        last == null || tp1 <= sl ? null : (last - sl) / (tp1 - sl) * _percent,
+      )?.clamp(0.0, _percent),
+      entryMarkerPct:
+          (_finite(json['entry_marker_pct']) ??
+                  (tp1 > sl ? (entry - sl) / (tp1 - sl) * _percent : 0))
+              .clamp(0.0, _percent),
       breakEvenEnabled: json['break_even_enabled'] == true,
       breakEvenTriggered: json['break_even_triggered'] == true,
-      breakEvenTriggerPrice: _asDouble(json['break_even_trigger_price'], entry),
-      distanceToBePct: _asDouble(json['distance_to_be_pct']),
+      breakEvenTriggerPrice: metric('break_even_trigger_price', be)!,
+      distanceToBePct: metric('distance_to_be_pct', distance(be)),
       trailingStopEnabled: json['trailing_stop_enabled'] == true,
       trailingStopPct: _asDouble(json['trailing_stop_pct'], 1.2),
-      trailingStopCandidate: _asDouble(json['trailing_stop_candidate']),
-      maxRunupPct: _asDouble(json['max_runup_pct']),
-      maxDrawdownPct: _asDouble(json['max_drawdown_pct']),
-      drawdownFromPeakPct: _asDouble(json['drawdown_from_peak_pct']),
-      elapsedSeconds: _asInt(json['elapsed_seconds']),
+      trailingStopCandidate: metric(
+        'trailing_stop_candidate',
+        highest == null
+            ? null
+            : highest *
+                  (1 - _asDouble(json['trailing_stop_pct'], 1.2) / _percent),
+      ),
+      maxRunupPct: metric(
+        'max_runup_pct',
+        entry > 0 && highest != null ? (highest - entry) / entry * _percent : null,
+      ),
+      maxDrawdownPct: _finite(json['max_drawdown_pct']),
+      drawdownFromPeakPct: metric(
+        'drawdown_from_peak_pct',
+        last == null || highest == null
+            ? null
+            : (highest - last) / highest * _percent,
+      ),
+      elapsedSeconds: _finite(json['elapsed_seconds'])?.toInt(),
       elapsedHuman: (json['elapsed_human'] ?? '').toString(),
-      change24hPct: _asDouble(json['change_24h_pct']),
-      high24h: _asDouble(json['high_24h']),
-      low24h: _asDouble(json['low_24h']),
-      quoteVolume24h: _asDouble(json['quote_volume_24h']),
-      bidPrice: _asDouble(json['bid_price']),
-      askPrice: _asDouble(json['ask_price']),
-      spreadPct: _asDouble(json['spread_pct']),
+      change24hPct: _finite(json['change_24h_pct']),
+      high24h: _finite(json['high_24h']),
+      low24h: _finite(json['low_24h']),
+      quoteVolume24h: _finite(json['quote_volume_24h']),
+      bidPrice: _finite(json['bid_price']),
+      askPrice: _finite(json['ask_price']),
+      spreadPct: _finite(json['spread_pct']),
       createdAt: (json['created_at'] ?? '').toString(),
       updatedAt: (json['updated_at'] ?? '').toString(),
     );
@@ -239,13 +331,16 @@ class GuardExecutionLog {
   factory GuardExecutionLog.fromJson(Map<String, dynamic> json) {
     final entry = _asDouble(json['entry_price']);
     final exit = _asDouble(json['exit_price']);
-    final qty = _asDouble(json['quantity']);
+    final qty = _positive(json['quantity']) ?? 0;
     return GuardExecutionLog(
       symbol: (json['symbol'] ?? '').toString(),
       reason: (json['reason'] ?? '').toString(),
       exitPrice: exit,
       entryPrice: entry,
-      pnlPct: _asDouble(json['pnl_pct']),
+      pnlPct: _asDouble(
+        json['pnl_pct'],
+        entry > 0 ? (exit - entry) / entry * _percent : 0,
+      ),
       pnlUsdt: _asDouble(json['pnl_usdt'], (exit - entry) * qty),
       quantity: qty,
       time: (json['time'] ?? '').toString(),
@@ -256,7 +351,7 @@ class GuardExecutionLog {
 class PositionGuardStatus {
   final bool guardEnabled;
   final bool isRunning;
-  final double checkIntervalSec;
+  final double? checkIntervalSec;
   final String? lastCheckAt;
   final GuardPortfolioSummary summary;
   final List<GuardedPosition> positions;
@@ -277,18 +372,55 @@ class PositionGuardStatus {
     final rawLogs = (json['recent_logs'] as List<dynamic>?) ?? const [];
     final rawSummary = (json['summary'] as Map<String, dynamic>?) ?? const {};
 
+    final positions = rawPos
+        .map(
+          (e) => GuardedPosition.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList();
+    final logs = rawLogs
+        .map(
+          (e) =>
+              GuardExecutionLog.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList();
+    final invested = positions.fold<double>(0, (a, p) => a + p.entryValueUsdt);
+    final pnl = _sum(positions.map((p) => p.unrealizedPnlUsdt));
+    final derived = <String, dynamic>{
+      'active_count': positions.length,
+      'total_invested_usdt': invested,
+      'total_current_value_usdt': _sum(
+        positions.map((p) => p.currentValueUsdt),
+      ),
+      'total_unrealized_pnl_usdt': pnl,
+      'total_unrealized_pnl_pct': pnl == null || invested <= 0
+          ? null
+          : pnl / invested * _percent,
+      'total_at_risk_usdt': _sum(positions.map((p) => p.atRiskUsdt)),
+      'total_locked_profit_usdt': _sum(
+        positions.map((p) => p.lockedProfitUsdt),
+      ),
+      'total_potential_tp1_usdt': _sum(
+        positions.map((p) => p.potentialProfitTp1Usdt),
+      ),
+      'break_even_protected_count': positions
+          .where((p) => p.stopLoss >= p.entryPrice)
+          .length,
+      'trailing_active_count': positions
+          .where((p) => p.trailingStopEnabled)
+          .length,
+    };
+    for (final item in rawSummary.entries) {
+      if (_finite(item.value) != null) derived[item.key] = item.value;
+    }
     return PositionGuardStatus(
       guardEnabled: json['guard_enabled'] == true,
       isRunning: json['is_running'] == true,
-      checkIntervalSec: _asDouble(json['check_interval_sec'], 4.0),
+      checkIntervalSec: _positive(json['check_interval_sec']),
       lastCheckAt: json['last_check_at']?.toString(),
-      summary: GuardPortfolioSummary.fromJson(rawSummary),
-      positions: rawPos
-          .map((e) => GuardedPosition.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
-      recentLogs: rawLogs
-          .map((e) => GuardExecutionLog.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList(),
+      summary: GuardPortfolioSummary.fromJson(derived),
+      positions: positions,
+      recentLogs: logs,
     );
   }
 }
+

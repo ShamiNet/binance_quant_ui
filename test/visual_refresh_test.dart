@@ -39,8 +39,14 @@ void main() {
       final second = tester.getTopLeft(find.text('4h'));
       expect(first.dy, second.dy);
       expect((first.dx - second.dx).abs(), greaterThan(240));
+      expect(find.text('AUC للتمييز التاريخي'), findsNWidgets(2));
+      expect(find.text('0.72'), findsNWidgets(2));
+      final metricRows = find.ancestor(
+        of: find.text('AUC للتمييز التاريخي'),
+        matching: find.byType(Row),
+      );
       expect(
-        find.textContaining('AUC للتمييز التاريخي: 0.72'),
+        find.descendant(of: metricRows, matching: find.text('0.72')),
         findsNWidgets(2),
       );
       expect(tester.takeException(), isNull);

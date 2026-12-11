@@ -27,10 +27,13 @@ enum ChartDrawingTool {
 
 class ChartAnchor {
   final int candleIndex;
+  /// Candle identity; candleIndex is only its current render position.
+  final int? candleTimestampMs;
   final double price;
 
   const ChartAnchor({
     required this.candleIndex,
+    this.candleTimestampMs,
     required this.price,
   });
 }
