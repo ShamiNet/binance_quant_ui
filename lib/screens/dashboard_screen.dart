@@ -81,10 +81,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _initAndStartLiveFeed() async {
-    await _refreshDashboard();
-    if (_isServerOnline) {
-      await _runCoinInspection();
-      _startLiveChartTimer();
+    final online = await _api.checkHealth();
+    if (!mounted) return;
+    setState(() => _isServerOnline = online);
+
+    if (online) {
+      await Future.wait([
+        if (_useAutoThreshold) _syncOptimalThreshold(_selectedTimeframe),
+        _loadPortfolio(),
+        _runCoinInspection(),
+        _loadHistory(),
+      ]);
+      if (mounted) {
+        _startLiveChartTimer();
+      }
     }
   }
 
@@ -120,9 +130,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await Future.wait([
         if (_useAutoThreshold) _syncOptimalThreshold(_selectedTimeframe),
         _loadPortfolio(),
+        _runCoinInspection(null, true),
         _loadHistory(),
       ]);
     }
+  }
+
+  Future<void> _onOrderCompleted() async {
+    await Future.wait([
+      _loadPortfolio(),
+      _runCoinInspection(null, true),
+    ]);
   }
 
   Future<void> _syncOptimalThreshold(String timeframe) async {
@@ -142,7 +160,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final results = await Future.wait([
         _api.getTestnetPortfolio(),
-        _api.getTradeLedger(),
+        _api.getTradeLedger(limit: 120),
       ]);
       if (!mounted) return;
       final summary = results[0] as PortfolioSummary;
@@ -332,6 +350,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
         length: 6,
+        initialIndex: 0,
         child: Scaffold(
           backgroundColor: QuantTheme.background,
           appBar: AppBar(
@@ -482,6 +501,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            Icon(Icons.candlestick_chart_outlined, size: 17),
+                            SizedBox(width: 7),
+                            Text('الشارت وتحليل العملة'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        height: 36,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             Icon(Icons.radar_rounded, size: 17),
                             SizedBox(width: 7),
                             Text('الماسح المباشر'),
@@ -510,17 +540,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             Icon(Icons.history_rounded, size: 17),
                             SizedBox(width: 7),
                             Text('سجل الإشارات'),
-                          ],
-                        ),
-                      ),
-                      Tab(
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.candlestick_chart_outlined, size: 17),
-                            SizedBox(width: 7),
-                            Text('تحليل العملة'),
                           ],
                         ),
                       ),
@@ -563,6 +582,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(
                 child: TabBarView(
                   children: [
+                    CoinInspectionTabView(
+                      symbolController: _inspectSymbolController,
+                      selectedTimeframe: _selectedTimeframe,
+                      isAutoRefresh: _isAutoRefreshCoin,
+                      lastUpdatedAt: _lastCoinUpdateAt,
+                      isInspecting: _isInspectingCoin,
+                      isTrainingAi: _isTrainingAi,
+                      isServerOnline: _isServerOnline,
+                      report: _coinReport,
+                      userTrades: _tradeLedger?.trades ?? const [],
+                      errorMessage: _inspectError,
+                      onTimeframeChanged: _onChartTimeframeChanged,
+                      onAutoRefreshChanged: _onAutoRefreshChanged,
+                      onTrainAiPressed: _trainCurrentTimeframeModel,
+                      onInspectPressed: ([sym]) => _runCoinInspection(sym),
+                      onBuyPressed: (sig) => showBuyConfirmationDialog(
+                        context: context,
+                        api: _api,
+                        signal: sig,
+                        onOrderSuccess: _onOrderCompleted,
+                      ),
+                    ),
                     Column(
                       children: [
                         ScannerControlBar(
@@ -598,7 +639,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               context: context,
                               api: _api,
                               signal: sig,
-                              onOrderSuccess: _loadPortfolio,
+                              onOrderSuccess: _onOrderCompleted,
                             ),
                           ),
                         ),
@@ -613,7 +654,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         context: context,
                         api: _api,
                         holding: holding,
-                        onOrderSuccess: _loadPortfolio,
+                        onOrderSuccess: _onOrderCompleted,
                       ),
                     ),
                     Column(
@@ -631,32 +672,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               context: context,
                               api: _api,
                               signal: sig,
-                              onOrderSuccess: _loadPortfolio,
+                              onOrderSuccess: _onOrderCompleted,
                             ),
                           ),
                         ),
                       ],
-                    ),
-                    CoinInspectionTabView(
-                      symbolController: _inspectSymbolController,
-                      selectedTimeframe: _selectedTimeframe,
-                      isAutoRefresh: _isAutoRefreshCoin,
-                      lastUpdatedAt: _lastCoinUpdateAt,
-                      isInspecting: _isInspectingCoin,
-                      isTrainingAi: _isTrainingAi,
-                      isServerOnline: _isServerOnline,
-                      report: _coinReport,
-                      errorMessage: _inspectError,
-                      onTimeframeChanged: _onChartTimeframeChanged,
-                      onAutoRefreshChanged: _onAutoRefreshChanged,
-                      onTrainAiPressed: _trainCurrentTimeframeModel,
-                      onInspectPressed: ([sym]) => _runCoinInspection(sym),
-                      onBuyPressed: (sig) => showBuyConfirmationDialog(
-                        context: context,
-                        api: _api,
-                        signal: sig,
-                        onOrderSuccess: _loadPortfolio,
-                      ),
                     ),
                     BacktestTabView(apiService: _api),
                     const AutoTrainingTab(),

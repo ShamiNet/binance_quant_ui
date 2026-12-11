@@ -1,14 +1,23 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/coin_report.dart';
+import '../models/trade_record.dart';
 import '../quant_theme.dart';
-import 'chart/candlestick_heatmap_painter.dart';
-import 'info_explain_box.dart';
+import 'chart/superchart_math.dart';
+import 'chart/superchart_models.dart';
+import 'chart/superchart_overlay_painter.dart';
+import 'chart/superchart_painters.dart';
+import 'chart/superchart_toolbars.dart';
 
 class CandlestickChartWidget extends StatefulWidget {
   final List<CandlePoint> candles;
+  final String symbol;
+  final String timeframe;
+  final List<ExecutedTradeRecord> userTrades;
   final double entryPrice;
   final double stopLoss;
   final double takeProfit1;
@@ -19,6 +28,9 @@ class CandlestickChartWidget extends StatefulWidget {
   const CandlestickChartWidget({
     super.key,
     required this.candles,
+    this.symbol = '',
+    this.timeframe = '1h',
+    this.userTrades = const [],
     required this.entryPrice,
     required this.stopLoss,
     required this.takeProfit1,
@@ -32,11 +44,182 @@ class CandlestickChartWidget extends StatefulWidget {
 }
 
 class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
-  int? _hoveredIndex;
+  List<ComputedCandle> _computedSeries = const [];
+  List<ChartUserTradeMarker> _matchedUserTrades = const [];
+  SuperchartConfig _config = const SuperchartConfig();
+  ChartDrawingTool _activeTool = ChartDrawingTool.crosshair;
+
+  final List<ChartDrawing> _drawings = [];
+  ChartDrawing? _draftDrawing;
+  String? _selectedDrawingId;
+
+  int _visibleCount = 90;
+  int _rightOffset = 0;
+  int? _hoveredVisibleIndex;
+  double? _cursorY;
+  double _panRemainderPx = 0.0;
+  bool _isShiftHeld = false;
+  bool _isDraggingChart = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _isShiftHeld = HardwareKeyboard.instance.isShiftPressed;
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    _recomputeSeries();
+  }
+
+  bool _handleKeyEvent(KeyEvent event) {
+    final pressed = HardwareKeyboard.instance.isShiftPressed;
+    if (pressed != _isShiftHeld && mounted) {
+      setState(() => _isShiftHeld = pressed);
+    }
+    return false;
+  }
+
+  @override
+  void didUpdateWidget(covariant CandlestickChartWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.candles, widget.candles) ||
+        oldWidget.candles.length != widget.candles.length ||
+        !identical(oldWidget.userTrades, widget.userTrades) ||
+        oldWidget.userTrades.length != widget.userTrades.length ||
+        oldWidget.symbol != widget.symbol ||
+        oldWidget.timeframe != widget.timeframe) {
+      _recomputeSeries();
+    }
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    super.dispose();
+  }
+
+  void _recomputeSeries() {
+    _computedSeries = SuperchartMath.computeSeries(widget.candles);
+    _matchedUserTrades = widget.symbol.isEmpty
+        ? const []
+        : SuperchartMath.matchUserTradesToCandles(
+            candles: widget.candles,
+            symbol: widget.symbol,
+            timeframe: widget.timeframe,
+            trades: widget.userTrades,
+          );
+
+    final int total = _computedSeries.length;
+    if (total == 0) {
+      _visibleCount = 90;
+      _rightOffset = 0;
+      return;
+    }
+    final int minVis = math.min(20, total);
+    final int maxVis = math.max(20, total);
+    _visibleCount = _visibleCount.clamp(minVis, maxVis).toInt();
+    final int maxOffset = math.max(0, total - _visibleCount);
+    _rightOffset = _rightOffset.clamp(0, maxOffset).toInt();
+  }
+
+  void _zoomBy(int deltaCandles) {
+    final int total = _computedSeries.length;
+    if (total <= 10) return;
+    final int minVis = math.min(18, total);
+    final int nextVis =
+        (_visibleCount + deltaCandles).clamp(minVis, total).toInt();
+    final int maxOffset = math.max(0, total - nextVis);
+    setState(() {
+      _visibleCount = nextVis;
+      _rightOffset = _rightOffset.clamp(0, maxOffset).toInt();
+    });
+  }
+
+  void _resetView() {
+    final int total = _computedSeries.length;
+    setState(() {
+      _visibleCount = math.min(90, math.max(20, total));
+      _rightOffset = 0;
+      _hoveredVisibleIndex = null;
+      _cursorY = null;
+    });
+  }
+
+  ChartAnchor _buildAnchor(
+    Offset localPos,
+    SuperchartLayout layout,
+    List<ComputedCandle> visibleCandles,
+    int startIndex,
+  ) {
+    final int visIdx = layout.localXToVisibleIndex(localPos.dx);
+    final candle = visibleCandles[visIdx];
+    final double rawPrice = layout.yToPrice(localPos.dy);
+
+    double snappedPrice = rawPrice;
+    if (_config.magnetSnap) {
+      final candidates = [
+        candle.raw.open,
+        candle.raw.high,
+        candle.raw.low,
+        candle.raw.close,
+      ];
+      double bestDist = double.infinity;
+      for (final p in candidates) {
+        final py = layout.priceToY(p);
+        final dist = (py - localPos.dy).abs();
+        if (dist < 18.0 && dist < bestDist) {
+          bestDist = dist;
+          snappedPrice = p;
+        }
+      }
+    }
+
+    return ChartAnchor(
+      candleIndex: startIndex + visIdx,
+      price: snappedPrice,
+    );
+  }
+
+  void _openFullscreenSuperchart() {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.86),
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, modalSetState) {
+            void syncState(VoidCallback fn) {
+              setState(fn);
+              modalSetState(() {});
+            }
+
+            return Dialog(
+              backgroundColor: QuantTheme.surface,
+              insetPadding: const EdgeInsets.all(14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: QuantTheme.line),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildSuperchartWorkspace(
+                      isFullscreen: true,
+                      onStateChange: syncState,
+                      onToggleFullscreen: () => Navigator.of(dialogCtx).pop(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.candles.isEmpty) {
+    if (_computedSeries.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -60,82 +243,422 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       );
     }
 
-    final displayCandles = widget.candles.length > 90
-        ? widget.candles.sublist(widget.candles.length - 90)
-        : widget.candles;
-
-    final activeCandle =
-        (_hoveredIndex != null &&
-            _hoveredIndex! >= 0 &&
-            _hoveredIndex! < displayCandles.length)
-        ? displayCandles[_hoveredIndex!]
-        : displayCandles.last;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildTopLegendAndHoverBar(activeCandle),
-        const SizedBox(height: 8),
         _buildAdvisorySlot(),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 44,
-          child: activeCandle.signal == 'HOLD'
-              ? null
-              : _buildHoveredSignalExplanationBanner(activeCandle),
+        const SizedBox(height: 10),
+        _buildSuperchartWorkspace(
+          isFullscreen: false,
+          onStateChange: setState,
+          onToggleFullscreen: _openFullscreenSuperchart,
         ),
-        const SizedBox(height: 8),
-        Container(
-          height: 332,
-          padding: const EdgeInsets.fromLTRB(6, 10, 4, 6),
-          decoration: BoxDecoration(
-            color: QuantTheme.background,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: QuantTheme.line),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return MouseRegion(
-                cursor: SystemMouseCursors.precise,
-                onHover: (event) {
-                  const double rightAxisWidth = 76.0;
-                  final chartWidth = math.max(
-                    10.0,
-                    constraints.maxWidth - rightAxisWidth,
-                  );
-                  final dx = event.localPosition.dx.clamp(0.0, chartWidth);
-                  final step = chartWidth / displayCandles.length;
-                  final idx = (dx / step).floor().clamp(
-                    0,
-                    displayCandles.length - 1,
-                  );
-                  if (_hoveredIndex != idx) {
-                    setState(() => _hoveredIndex = idx);
-                  }
-                },
-                onExit: (_) {
-                  if (_hoveredIndex != null) {
-                    setState(() => _hoveredIndex = null);
-                  }
-                },
-                child: CustomPaint(
-                  size: Size(constraints.maxWidth, constraints.maxHeight),
-                  painter: CandlestickAndHeatmapPainter(
-                    candles: displayCandles,
-                    entryPrice: widget.entryPrice,
-                    stopLoss: widget.stopLoss,
-                    takeProfit1: widget.takeProfit1,
-                    takeProfit2: widget.takeProfit2,
-                    advisory: widget.advisory,
-                    hoveredIndex: _hoveredIndex,
+      ],
+    );
+  }
+
+  Widget _buildSuperchartWorkspace({
+    required bool isFullscreen,
+    required void Function(VoidCallback) onStateChange,
+    required VoidCallback onToggleFullscreen,
+  }) {
+    final int total = _computedSeries.length;
+    final int effectiveVis =
+        _visibleCount.clamp(math.min(18, total), total).toInt();
+    final int maxOffset = math.max(0, total - effectiveVis);
+    final int effectiveOffset = _rightOffset.clamp(0, maxOffset).toInt();
+
+    final int endIndex = total - effectiveOffset;
+    final int startIndex = math.max(0, endIndex - effectiveVis);
+    final visibleCandles = _computedSeries.sublist(startIndex, endIndex);
+
+    final volumeProfile = _config.showVolumeProfile
+        ? SuperchartMath.computeVolumeProfile(visibleCandles)
+        : const VolumeProfileData(
+            buckets: [],
+            pocPrice: 0,
+            vahPrice: 0,
+            valPrice: 0,
+            maxBucketVolume: 0,
+          );
+
+    final int activeGlobalIndex = (_hoveredVisibleIndex != null &&
+            _hoveredVisibleIndex! >= 0 &&
+            _hoveredVisibleIndex! < visibleCandles.length)
+        ? startIndex + _hoveredVisibleIndex!
+        : startIndex + visibleCandles.length - 1;
+
+    final activeCandle = _computedSeries[activeGlobalIndex].raw;
+    final activeUserTrades = _matchedUserTrades
+        .where((t) => t.candleIndex == activeGlobalIndex)
+        .toList();
+
+    final int activePanes = (_config.showVolumePane ? 1 : 0) +
+        (_config.showRsiPane ? 1 : 0) +
+        (_config.showAiHeatmap ? 1 : 0);
+    final double normalHeight = 340.0 + (activePanes * 32.0);
+    final bool shiftActive =
+        _isShiftHeld || HardwareKeyboard.instance.isShiftPressed;
+
+    final MouseCursor chartCursor;
+    if (_activeTool != ChartDrawingTool.crosshair) {
+      chartCursor = SystemMouseCursors.click;
+    } else if (_isDraggingChart) {
+      chartCursor = SystemMouseCursors.grabbing;
+    } else if (shiftActive) {
+      chartCursor = SystemMouseCursors.grab;
+    } else {
+      chartCursor = SystemMouseCursors.precise;
+    }
+
+    final bool enablePanGesture =
+        _activeTool != ChartDrawingTool.crosshair || shiftActive;
+
+    final chartArea = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SuperchartDrawingDock(
+          activeTool: _activeTool,
+          onToolSelected: (tool) => onStateChange(() {
+            _activeTool = tool;
+            _draftDrawing = null;
+          }),
+          magnetSnap: _config.magnetSnap,
+          onToggleMagnet: () => onStateChange(() {
+            _config = _config.copyWith(magnetSnap: !_config.magnetSnap);
+          }),
+          drawingsCount: _drawings.length,
+          onUndoDrawing: () => onStateChange(() {
+            if (_drawings.isNotEmpty) {
+              _drawings.removeLast();
+              _selectedDrawingId = null;
+            }
+          }),
+          onClearDrawings: () => onStateChange(() {
+            _drawings.clear();
+            _draftDrawing = null;
+            _selectedDrawingId = null;
+          }),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 8, 4, 6),
+            decoration: BoxDecoration(
+              color: QuantTheme.background,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: shiftActive
+                    ? QuantTheme.cyan.withValues(alpha: 0.65)
+                    : QuantTheme.line,
+              ),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final canvasSize = Size(
+                  constraints.maxWidth,
+                  constraints.maxHeight,
+                );
+                final layout = SuperchartLayout.compute(
+                  size: canvasSize,
+                  visibleCandles: visibleCandles,
+                  startIndex: startIndex,
+                  config: _config,
+                  entryPrice: widget.entryPrice,
+                  stopLoss: widget.stopLoss,
+                  takeProfit1: widget.takeProfit1,
+                  takeProfit2: widget.takeProfit2,
+                  advisory: widget.advisory,
+                );
+
+                return Listener(
+                  onPointerSignal: (signal) {
+                    if (signal is PointerScrollEvent) {
+                      final bool hasShift =
+                          HardwareKeyboard.instance.isShiftPressed ||
+                              _isShiftHeld;
+                      if (!hasShift) return;
+                      GestureBinding.instance.pointerSignalResolver.register(
+                        signal,
+                        (PointerSignalEvent event) {
+                          if (event is! PointerScrollEvent) return;
+                          final double rawDelta =
+                              event.scrollDelta.dy.abs() >=
+                                      event.scrollDelta.dx.abs()
+                                  ? event.scrollDelta.dy
+                                  : event.scrollDelta.dx;
+                          if (rawDelta == 0) return;
+                          final int delta = rawDelta > 0 ? 10 : -10;
+                          onStateChange(() {
+                            final int minVis = math.min(18, total);
+                            final int nextVis = (_visibleCount + delta)
+                                .clamp(minVis, total)
+                                .toInt();
+                            final int nextMaxOff = math.max(0, total - nextVis);
+                            _visibleCount = nextVis;
+                            _rightOffset =
+                                _rightOffset.clamp(0, nextMaxOff).toInt();
+                          });
+                        },
+                      );
+                    }
+                  },
+                  child: MouseRegion(
+                    cursor: chartCursor,
+                    onHover: (event) {
+                      final int visIdx =
+                          layout.localXToVisibleIndex(event.localPosition.dx);
+                      final bool pressedNow =
+                          HardwareKeyboard.instance.isShiftPressed;
+                      onStateChange(() {
+                        _isShiftHeld = pressedNow;
+                        _hoveredVisibleIndex = visIdx;
+                        _cursorY = event.localPosition.dy;
+                        if (_draftDrawing != null) {
+                          final anchor = _buildAnchor(
+                            event.localPosition,
+                            layout,
+                            visibleCandles,
+                            startIndex,
+                          );
+                          _draftDrawing = _draftDrawing!.copyWith(end: anchor);
+                        }
+                      });
+                    },
+                    onExit: (_) {
+                      onStateChange(() {
+                        _hoveredVisibleIndex = null;
+                        _cursorY = null;
+                        _isDraggingChart = false;
+                      });
+                    },
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onDoubleTap: () => onStateChange(() {
+                        _visibleCount = math.min(90, math.max(20, total));
+                        _rightOffset = 0;
+                      }),
+                      onTapDown: (details) {
+                        if (_activeTool == ChartDrawingTool.crosshair) return;
+                        final anchor = _buildAnchor(
+                          details.localPosition,
+                          layout,
+                          visibleCandles,
+                          startIndex,
+                        );
+                        onStateChange(() {
+                          if (_activeTool == ChartDrawingTool.horizontalLine) {
+                            final id =
+                                DateTime.now().microsecondsSinceEpoch.toString();
+                            _drawings.add(
+                              ChartDrawing(
+                                id: id,
+                                tool: ChartDrawingTool.horizontalLine,
+                                start: anchor,
+                                end: anchor,
+                                color: ChartDrawing.defaultColorForTool(
+                                  ChartDrawingTool.horizontalLine,
+                                ),
+                              ),
+                            );
+                            _selectedDrawingId = id;
+                            _activeTool = ChartDrawingTool.crosshair;
+                          } else if (_draftDrawing == null) {
+                            _draftDrawing = ChartDrawing(
+                              id: DateTime.now()
+                                  .microsecondsSinceEpoch
+                                  .toString(),
+                              tool: _activeTool,
+                              start: anchor,
+                              end: anchor,
+                              color: ChartDrawing.defaultColorForTool(
+                                _activeTool,
+                              ),
+                            );
+                          } else {
+                            final completed =
+                                _draftDrawing!.copyWith(end: anchor);
+                            _drawings.add(completed);
+                            _selectedDrawingId = completed.id;
+                            _draftDrawing = null;
+                            _activeTool = ChartDrawingTool.crosshair;
+                          }
+                        });
+                      },
+                      onPanStart: !enablePanGesture
+                          ? null
+                          : (details) {
+                              _panRemainderPx = 0.0;
+                              if (_activeTool == ChartDrawingTool.crosshair) {
+                                onStateChange(() => _isDraggingChart = true);
+                                return;
+                              }
+                              if (_activeTool ==
+                                  ChartDrawingTool.horizontalLine) {
+                                return;
+                              }
+                              final anchor = _buildAnchor(
+                                details.localPosition,
+                                layout,
+                                visibleCandles,
+                                startIndex,
+                              );
+                              onStateChange(() {
+                                _draftDrawing = ChartDrawing(
+                                  id: DateTime.now()
+                                      .microsecondsSinceEpoch
+                                      .toString(),
+                                  tool: _activeTool,
+                                  start: anchor,
+                                  end: anchor,
+                                  color: ChartDrawing.defaultColorForTool(
+                                    _activeTool,
+                                  ),
+                                );
+                              });
+                            },
+                      onPanUpdate: !enablePanGesture
+                          ? null
+                          : (details) {
+                              if (_activeTool == ChartDrawingTool.crosshair) {
+                                final bool hasShift =
+                                    HardwareKeyboard.instance.isShiftPressed ||
+                                        _isShiftHeld;
+                                if (!hasShift) return;
+                                _panRemainderPx += details.delta.dx;
+                                final double step =
+                                    math.max(2.0, layout.stepX);
+                                final int candleShift =
+                                    (_panRemainderPx / step).truncate();
+                                if (candleShift != 0) {
+                                  _panRemainderPx -= candleShift * step;
+                                  onStateChange(() {
+                                    _rightOffset =
+                                        (_rightOffset + candleShift)
+                                            .clamp(0, maxOffset)
+                                            .toInt();
+                                  });
+                                }
+                              } else if (_draftDrawing != null) {
+                                final anchor = _buildAnchor(
+                                  details.localPosition,
+                                  layout,
+                                  visibleCandles,
+                                  startIndex,
+                                );
+                                onStateChange(() {
+                                  _draftDrawing =
+                                      _draftDrawing!.copyWith(end: anchor);
+                                });
+                              }
+                            },
+                      onPanEnd: !enablePanGesture
+                          ? null
+                          : (_) {
+                              onStateChange(() {
+                                _isDraggingChart = false;
+                                if (_draftDrawing != null) {
+                                  _drawings.add(_draftDrawing!);
+                                  _selectedDrawingId = _draftDrawing!.id;
+                                  _draftDrawing = null;
+                                  _activeTool = ChartDrawingTool.crosshair;
+                                }
+                              });
+                            },
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CustomPaint(
+                            painter: SuperchartMainPainter(
+                              visibleCandles: visibleCandles,
+                              startIndex: startIndex,
+                              config: _config,
+                              volumeProfile: volumeProfile,
+                              userTrades: _matchedUserTrades,
+                              entryPrice: widget.entryPrice,
+                              stopLoss: widget.stopLoss,
+                              takeProfit1: widget.takeProfit1,
+                              takeProfit2: widget.takeProfit2,
+                              advisory: widget.advisory,
+                              hoveredVisibleIndex: _hoveredVisibleIndex,
+                              cursorY: _cursorY,
+                            ),
+                          ),
+                          CustomPaint(
+                            painter: SuperchartOverlayPainter(
+                              visibleCandles: visibleCandles,
+                              startIndex: startIndex,
+                              config: _config,
+                              entryPrice: widget.entryPrice,
+                              stopLoss: widget.stopLoss,
+                              takeProfit1: widget.takeProfit1,
+                              takeProfit2: widget.takeProfit2,
+                              advisory: widget.advisory,
+                              drawings: _drawings,
+                              draftDrawing: _draftDrawing,
+                              selectedDrawingId: _selectedDrawingId,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ],
     );
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SuperchartTopToolbar(
+          config: _config,
+          onConfigChanged: (next) => onStateChange(() => _config = next),
+          onZoomIn: () {
+            _zoomBy(-12);
+            onStateChange(() {});
+          },
+          onZoomOut: () {
+            _zoomBy(12);
+            onStateChange(() {});
+          },
+          onResetView: () {
+            _resetView();
+            onStateChange(() {});
+          },
+          isFullscreen: isFullscreen,
+          onToggleFullscreen: onToggleFullscreen,
+        ),
+        const SizedBox(height: 8),
+        SuperchartTelemetryStrip(
+          candle: activeCandle,
+          volumeProfile: volumeProfile,
+          activeTool: _activeTool,
+          visibleCount: visibleCandles.length,
+          totalCount: total,
+          isShiftHeld: shiftActive,
+          hoveredUserTrades: activeUserTrades,
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 36,
+          child: _buildHoveredSignalExplanationBanner(
+            activeCandle,
+            activeUserTrades,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (isFullscreen)
+          Expanded(child: chartArea)
+        else
+          SizedBox(height: normalHeight, child: chartArea),
+      ],
+    );
+
+    return isFullscreen ? Expanded(child: content) : content;
   }
 
   Widget _buildAdvisorySlot() => LayoutBuilder(
@@ -147,7 +670,87 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     ),
   );
 
-  Widget _buildHoveredSignalExplanationBanner(CandlePoint c) {
+  Widget _buildHoveredSignalExplanationBanner(
+    CandlePoint c,
+    List<ChartUserTradeMarker> userTradesOnCandle,
+  ) {
+    if (userTradesOnCandle.isNotEmpty) {
+      final t = userTradesOnCandle.last;
+      final isBuy = t.isBuy;
+      final color = isBuy ? QuantTheme.amber : QuantTheme.violet;
+      final actionLabel = isBuy ? '★ صفقتك المنفّذة: شراء فوري' : '★ صفقتك المنفّذة: بيع فوري';
+      final pnlSuffix = (!isBuy && t.realizedPnlPct != null)
+          ? ' | النتيجة: ${t.realizedPnlPct! >= 0 ? '+' : ''}${t.realizedPnlPct!.toStringAsFixed(2)}%'
+          : '';
+
+      return Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: color.withValues(alpha: 0.65)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.stars_rounded, color: color, size: 16),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                '$actionLabel عند سعر ${formatSuperchartPrice(t.price)}  |  الكمية: ${t.quantity.toStringAsFixed(6)}  |  المبلغ: \$${t.usdtAmount.toStringAsFixed(2)}$pnlSuffix',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (c.signal == 'HOLD') {
+      final totalMatched = _matchedUserTrades.length;
+      final hintText = totalMatched > 0
+          ? 'يظهر على الشارت ($totalMatched) رمز ★ يحدد الشموع التي نفّذت عندها صفقاتك، مع إشارات التحليل الكمي.'
+          : 'مرّر المؤشر فوق أي شمعة تحمل إشارة (▲ شراء، ◆ قاع، ✕ قمة، ▼ خروج) لعرض التفسير الكمي الفوري دون تحريك الشارت.';
+
+      return Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(
+          color: QuantTheme.background,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: QuantTheme.line),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.insights_rounded,
+              color: QuantTheme.muted,
+              size: 15,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                hintText,
+                style: const TextStyle(
+                  color: QuantTheme.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     String title = '';
     String desc = '';
     Color color = QuantTheme.cyan;
@@ -155,31 +758,32 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     if (c.signal == 'BUY') {
       title = '▲ إشارة شراء كمي (${(c.aiProb * 100).toStringAsFixed(0)}%)';
       desc =
-          'الفائدة: توافق نموذج AI مع الاتجاه فوق EMA20 دون تشبع قمة. الاستفادة: نقطة دخول مدروسة مع الالتزام بـ SL و TP1.';
+          'توافق نموذج AI مع الاتجاه فوق EMA20 دون تشبع قمة — نقطة دخول مدروسة مع الالتزام بـ SL و TP1.';
       color = QuantTheme.emerald;
     } else if (c.signal == 'FILTERED') {
       title = '✕ حظر دخول عند القمة';
       desc =
-          'الفائدة: رصد نظام حماية القمم تشبعاً أو مقاومة قريبة ومنع الشراء المتأخر. الاستفادة: تجنب الشراء وانتظار تصحيح السعر نحو EMA20.';
+          'رصد نظام حماية القمم تشبعاً أو مقاومة قريبة ومنع الشراء المتأخر — انتظر تصحيح السعر نحو EMA20.';
       color = QuantTheme.amber;
     } else if (c.signal == 'BOTTOM') {
       title = '◆ منطقة قاع ارتدادي (Bottom)';
       desc =
-          'الفائدة: وصول السعر إلى منطقة دعم سفلي أو تشبع بيعي/انحراف إيجابي. الاستفادة: راقب تأكيد ارتداد الشمعة التالية وإجماع MTF قبل الشراء.';
+          'وصول السعر إلى منطقة دعم سفلي أو تشبع بيعي/انحراف إيجابي — راقب تأكيد ارتداد الشمعة التالية وإجماع MTF.';
       color = QuantTheme.cyan;
     } else if (c.signal.startsWith('SELL')) {
       title = '▼ إشارة خروج / جني أرباح (${c.signal})';
       desc =
-          'الفائدة: تحقق الهدف TP أو كسر وقف الخسارة/ضعف الزخم. الاستفادة: تأمين الأرباح المحققة أو حماية رأس المال.';
+          'تحقق الهدف TP أو كسر وقف الخسارة/ضعف الزخم — تأمين الأرباح المحققة أو حماية رأس المال.';
       color = QuantTheme.crimson;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
       ),
       child: Row(
         children: [
@@ -193,217 +797,12 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
       ),
     );
-  }
-
-  Widget _buildTopLegendAndHoverBar(CandlePoint candle) {
-    final aiPct = (candle.aiProb * 100.0).clamp(0.0, 100.0);
-    final isBull = candle.close >= candle.open;
-    final priceColor = isBull ? QuantTheme.emerald : QuantTheme.crimson;
-
-    Color aiColor = QuantTheme.cyan;
-    if (aiPct >= 62.0) {
-      aiColor = QuantTheme.emerald;
-    } else if (aiPct >= 48.0) {
-      aiColor = QuantTheme.amber;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: QuantTheme.background,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: QuantTheme.line),
-      ),
-      child: Wrap(
-        spacing: 9,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.access_time_rounded,
-                size: 13,
-                color: QuantTheme.muted,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                candle.time,
-                textDirection: TextDirection.ltr,
-                style: QuantTheme.tabularNumberStyle(
-                  color: QuantTheme.muted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: priceColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: priceColor.withValues(alpha: 0.32)),
-            ),
-            child: Text(
-              'O: ${_fmt(candle.open)}  H: ${_fmt(candle.high)}  L: ${_fmt(candle.low)}  C: ${_fmt(candle.close)}',
-              textDirection: TextDirection.ltr,
-              style: QuantTheme.tabularNumberStyle(
-                color: priceColor,
-                fontWeight: FontWeight.w800,
-                fontSize: 11,
-              ),
-            ),
-          ),
-          InfoExplainBox(
-            title: 'مؤشر القوة النسبية RSI (14)',
-            benefit:
-                'يقيس سرعة وحجم تغير السعر لكشف التشبع الشرائي (>70) والبيعي (<30).',
-            howToUse:
-                'القيم بين 48 و 68 مثالية لصعود صحي، وتحت 35 تشير لاقتراب قاع ارتدادي.',
-            accentColor: QuantTheme.cyan,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: QuantTheme.cyan.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: QuantTheme.cyan.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Text(
-                'RSI: ${candle.rsi.toStringAsFixed(1)}',
-                textDirection: TextDirection.ltr,
-                style: QuantTheme.tabularNumberStyle(
-                  color: QuantTheme.cyan,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          InfoExplainBox(
-            title: 'نسبة ثقة الذكاء الاصطناعي (AI %)',
-            benefit:
-                'احتمالية صعود السعر خلال الشموع القادمة وفق نموذج LightGBM المدرب.',
-            howToUse:
-                'كلما تجاوزت النسبة العتبة المحددة مع إجماع الفريمات زادت جودة الصفقة.',
-            accentColor: aiColor,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: aiColor.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: aiColor.withValues(alpha: 0.5)),
-              ),
-              child: Text(
-                'ثقة AI: ${aiPct.toStringAsFixed(1)}%',
-                style: QuantTheme.tabularNumberStyle(
-                  color: aiColor,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 11,
-                ),
-              ),
-            ),
-          ),
-          InfoExplainBox(
-            title: 'علامة نقطة النصيحة الدلالية (★)',
-            benefit:
-                'تحدد السعر الدقيق الذي ينصح المستشار الكمي بالشراء أو البيع عنده على الشارت.',
-            howToUse:
-                'راقب وصول الشموع إلى هذا الخط النجمي وتأكيد المستطيل العلوي قبل تنفيذ الأمر.',
-            accentColor: QuantTheme.amber,
-            child: _legendDot('★ نقطة النصيحة', QuantTheme.amber),
-          ),
-          InfoExplainBox(
-            title: 'المتوسط السريع EMA 20',
-            benefit:
-                'يتتبع الاتجاه قصير المدى للأسعار ويعمل كدعم متحرك في الصعود.',
-            howToUse: 'بقاء السعر فوق EMA 20 يؤكد استمرار الزخم الإيجابي.',
-            accentColor: const Color(0xFF29B6F6),
-            child: _legendDot('EMA 20', const Color(0xFF29B6F6)),
-          ),
-          InfoExplainBox(
-            title: 'المتوسط المتوسط EMA 50',
-            benefit:
-                'يحدد الاتجاه العام متوسط المدى ويفصل بين المسار الصاعد والهابط.',
-            howToUse:
-                'تقاطع EMA 20 فوق EMA 50 يعطي تأكيداً هيكلياً للاتجاه الصاعد.',
-            accentColor: const Color(0xFFFFA726),
-            child: _legendDot('EMA 50', const Color(0xFFFFA726)),
-          ),
-          InfoExplainBox(
-            title: 'رمز القاع (◆ قاع)',
-            benefit: 'يرصد مناطق الدعم السفلي والتشبع البيعي والانحراف الإيجابي.',
-            howToUse:
-                'يدل على منطقة ارتداد محتملة؛ انتظر شمعة تأكيد خضراء قبل الشراء.',
-            accentColor: QuantTheme.cyan,
-            child: _legendDot('◆ قاع', QuantTheme.cyan),
-          ),
-          InfoExplainBox(
-            title: 'رمز القمة المحظورة (✕ قمة)',
-            benefit:
-                'يحذرك من الشراء في مناطق المقاومة والتشبع الشرائي المفرط.',
-            howToUse: 'تجنب الدخول الفوري عند ظهور هذا الرمز وانتظر هدوء السعر.',
-            accentColor: QuantTheme.amber,
-            child: _legendDot('✕ قمة', QuantTheme.amber),
-          ),
-          InfoExplainBox(
-            title: 'الخريطة الحرارية لثقة AI',
-            benefit:
-                'شريط بصري أسفل الشموع يوضح تطور ثقة الذكاء الاصطناعي عبر الزمن.',
-            howToUse:
-                'الأعمدة الخضراء الطويلة تعني زخماً صاعداً متواصلاً، والزرقاء تعني ضعف الزخم.',
-            accentColor: QuantTheme.emerald,
-            child: _legendDot('خريطة AI الحرارية', QuantTheme.emerald),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _legendDot(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6.5,
-            height: 6.5,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: TextStyle(
-              color: color,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _fmt(double p) {
-    if (p >= 1000) return p.toStringAsFixed(2);
-    if (p >= 1) return p.toStringAsFixed(4);
-    if (p >= 0.01) return p.toStringAsFixed(5);
-    return p.toStringAsFixed(7);
   }
 }

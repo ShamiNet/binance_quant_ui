@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/coin_report.dart';
 import '../models/spot_signal.dart';
+import '../models/trade_record.dart';
 import '../quant_theme.dart';
 import 'candlestick_chart_widget.dart';
 import 'info_explain_box.dart';
@@ -22,6 +23,7 @@ class CoinInspectionTabView extends StatelessWidget {
   final bool isTrainingAi;
   final bool isServerOnline;
   final CoinInspectionReport? report;
+  final List<ExecutedTradeRecord> userTrades;
   final String? errorMessage;
   final Future<dynamic> Function(String newTimeframe) onTimeframeChanged;
   final ValueChanged<bool> onAutoRefreshChanged;
@@ -39,6 +41,7 @@ class CoinInspectionTabView extends StatelessWidget {
     required this.isTrainingAi,
     required this.isServerOnline,
     required this.report,
+    this.userTrades = const [],
     required this.errorMessage,
     required this.onTimeframeChanged,
     required this.onAutoRefreshChanged,
@@ -142,9 +145,9 @@ class CoinInspectionTabView extends StatelessWidget {
               title:
                   'شارت الشموع والخريطة الحرارية (Candlesticks & AI Heatmap)',
               benefit:
-                  'يعرض حركة السعر، المتوسطات المتحركة، إشارات القمم (✕ قمة) والقيعان (◆ قاع)، وعلامة نقطة النصيحة (★)، وثقة الذكاء الاصطناعي لكل شمعة.',
+                  'يعرض حركة السعر، المتوسطات المتحركة، أماكن صفقاتك المنفّذة (★ شرائي/بيعي)، إشارات القمم والقيعان، وثقة الذكاء الاصطناعي لكل شمعة.',
               howToUse:
-                  'مرّر مؤشر الماوس فوق أي شمعة لقراءة بياناتها، وراقب وصول السعر إلى خط النصيحة النجمي (★) قبل التنفيذ.',
+                  'مرّر مؤشر الماوس فوق أي شمعة لقراءة بياناتها، وراقب رموز صفقاتك المنفّذة وخط النصيحة النجمي.',
               accentColor: QuantTheme.amber,
               showHelpIcon: true,
               child: Container(
@@ -160,6 +163,9 @@ class CoinInspectionTabView extends StatelessWidget {
                     onBuyPressed: onBuyPressed,
                   ),
                   candles: currentReport.candles,
+                  symbol: currentReport.symbol,
+                  timeframe: currentReport.timeframe,
+                  userTrades: userTrades,
                   entryPrice: currentReport.entryPrice,
                   stopLoss: currentReport.stopLoss,
                   takeProfit1: currentReport.takeProfit1,
