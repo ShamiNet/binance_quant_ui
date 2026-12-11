@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../models/auto_training_status.dart';
 import '../quant_theme.dart';
-import 'workspace_heading.dart';
 import '../services/auto_training_service.dart';
+import 'workspace_heading.dart';
 
 class AutoTrainingPanel extends StatefulWidget {
   final bool active;
@@ -29,6 +29,7 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
   DateTime? _updated;
   bool _busy = false, _offline = false, _foreground = true;
   bool get _active => widget.active && _foreground;
+
   @override
   void initState() {
     super.initState();
@@ -88,204 +89,520 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      const WorkspaceHeading(
-        title: 'التدريب التلقائي',
-        subtitle: 'الأهلية للمحاولة لا تعني اكتمال بيانات التحقق. النتائج المعروضة تخص آخر قرار مكتمل؛ ليست ضماناً للربح.',
-        icon: Icons.model_training,
-      ),
-      if (_offline)
-        const Text(
-          'الاتصال متعذر؛ البيانات السابقة قديمة.',
-          style: TextStyle(color: Colors.orange),
-        ),
-      if (_updated != null) Text('آخر تحديث محلي: ${_time(_updated)}'),
-      if (_status != null)
-        Text('آخر نبض للمجدول: ${_time(_status!.heartbeatAt)}'),
-      if (_status?.heartbeatAt != null &&
-          DateTime.now().difference(_status!.heartbeatAt!) >
-              // Scheduler tick: 15 min; training timeout: 45 min; cushion: 5 min.
-              const Duration(minutes: 65))
-        const Text(
-          'نبض المجدول قديم؛ قد يكون التدريب متوقفاً.',
-          style: TextStyle(color: Colors.orange),
-        ),
-      if (_status == null && !_offline) const Text('جارٍ تحميل حالة التدريب…'),
-      if (_status?.legacy == true)
-        const Text(
-          'الخادم لا يوفر تفاصيل العرض بعد؛ لا تتوفر مواعيد أو نتائج مؤكدة.',
-        ),
-      const SizedBox(height: 24),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 1180
-              ? 3
-              : constraints.maxWidth >= 760
-              ? 2
-              : 1;
-          final width = (constraints.maxWidth - (columns - 1) * 18) / columns;
-          return Wrap(
-            spacing: 18,
-            runSpacing: 18,
-            children: [
-              for (final frame in _status?.frames ?? <TrainingFrame>[])
-                SizedBox(width: width, child: _card(frame)),
-            ],
-          );
-        },
-      ),
-    ],
-  );
-  Color _phaseColor(String phase) => switch (phase) {
-    'training' || 'evaluating' => QuantTheme.cyan,
-    'accepted' || 'promoted' => Colors.greenAccent,
-    'failed' || 'rejected' => QuantTheme.amber,
-    _ => QuantTheme.muted,
-  };
+  Widget build(BuildContext context) {
+    final isStaleHeartbeat = _status?.heartbeatAt != null &&
+        DateTime.now().difference(_status!.heartbeatAt!) >
+            // Scheduler tick: 15 min; training timeout: 45 min; cushion: 5 min.
+            const Duration(minutes: 65);
 
-  Widget _card(TrainingFrame frame) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(20),
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const WorkspaceHeading(
+          title: 'التدريب التلقائي للنماذج',
+          subtitle:
+              'الأهلية للمحاولة لا تعني اكتمال بيانات التحقق. النتائج المعروضة تخص آخر قرار مكتمل؛ ليست ضماناً للربح.',
+          icon: Icons.model_training_rounded,
+        ),
+        _buildTelemetryStrip(isStaleHeartbeat),
+        if (_offline)
+          _statusAlertBanner(
+            icon: Icons.cloud_off_rounded,
+            color: QuantTheme.crimson,
+            text: 'الاتصال متعذر؛ البيانات السابقة قديمة.',
+          ),
+        if (isStaleHeartbeat)
+          _statusAlertBanner(
+            icon: Icons.warning_amber_rounded,
+            color: QuantTheme.amber,
+            text: 'نبض المجدول قديم؛ قد يكون التدريب متوقفاً.',
+          ),
+        if (_status == null && !_offline)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(20),
+            decoration: QuantTheme.glassCardDecoration(),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: QuantTheme.cyan,
+                  ),
+                ),
+                SizedBox(width: 12),
+                Text(
+                  'جارٍ تحميل حالة التدريب…',
+                  style: TextStyle(color: QuantTheme.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        if (_status?.legacy == true)
+          _statusAlertBanner(
+            icon: Icons.info_outline_rounded,
+            color: QuantTheme.cyan,
+            text:
+                'الخادم لا يوفر تفاصيل العرض بعد؛ لا تتوفر مواعيد أو نتائج مؤكدة.',
+          ),
+        const SizedBox(height: 18),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 1180
+                ? 3
+                : constraints.maxWidth >= 760
+                    ? 2
+                    : 1;
+            final width = (constraints.maxWidth - (columns - 1) * 18) / columns;
+            return Wrap(
+              spacing: 18,
+              runSpacing: 18,
+              children: [
+                for (final frame in _status?.frames ?? <TrainingFrame>[])
+                  SizedBox(width: width, child: _card(frame)),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTelemetryStrip(bool isStaleHeartbeat) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: QuantTheme.glassCardDecoration(radius: 12),
+      child: Wrap(
+        spacing: 18,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (_updated != null)
+            _telemetryChip(
+              icon: Icons.sync_rounded,
+              accent: QuantTheme.cyan,
+              label: 'آخر تحديث محلي:',
+              value: _time(_updated),
+            ),
+          if (_status != null)
+            _telemetryChip(
+              icon: Icons.favorite_rounded,
+              accent: isStaleHeartbeat ? QuantTheme.amber : QuantTheme.emerald,
+              label: 'آخر نبض للمجدول:',
+              value: _time(_status!.heartbeatAt),
+            ),
+          if (_updated == null && _status == null)
+            const Text(
+              'في انتظار أول استجابة من خدمة التدريب التلقائي...',
+              style: TextStyle(color: QuantTheme.muted, fontSize: 12.5),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _telemetryChip({
+    required IconData icon,
+    required Color accent,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: accent),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(color: QuantTheme.muted, fontSize: 12),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          value,
+          textDirection: TextDirection.ltr,
+          style: QuantTheme.tabularNumberStyle(
+            color: QuantTheme.textPrimary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statusAlertBanner({
+    required IconData icon,
+    required Color color,
+    required String text,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: color,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _phaseColor(String phase) => switch (phase) {
+        'training' || 'evaluating' => QuantTheme.cyan,
+        'accepted' || 'promoted' => QuantTheme.emerald,
+        'failed' || 'rejected' => QuantTheme.amber,
+        _ => QuantTheme.muted,
+      };
+
+  Widget _card(TrainingFrame frame) {
+    final phaseAccent = _phaseColor(frame.phase);
+    final isRunning =
+        frame.phase == 'training' || frame.phase == 'evaluating';
+    final decisionColor = frame.decision == null
+        ? QuantTheme.muted
+        : _phaseColor(frame.decision!);
+
+    return Container(
+      decoration: QuantTheme.glassCardDecoration(
+        borderColor: isRunning
+            ? QuantTheme.cyan.withValues(alpha: 0.55)
+            : QuantTheme.line,
+        glow: isRunning,
+        radius: 15,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [
+                        QuantTheme.raised,
+                        QuantTheme.cyan.withValues(alpha: 0.14),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: QuantTheme.cyan.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    frame.timeframe,
+                    textDirection: TextDirection.ltr,
+                    style: QuantTheme.tabularNumberStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: QuantTheme.cyan,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Flexible(
+                  flex: 4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    decoration: QuantTheme.pillBadgeDecoration(
+                      phaseAccent,
+                      fillAlpha: 0.12,
+                      borderAlpha: 0.42,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: phaseAccent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _label(frame.phase),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: phaseAccent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: QuantTheme.background,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: QuantTheme.line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _dateRow('أهلية المحاولة التالية', frame.nextEligibleAt),
+                  _dateRow('جاهزية بيانات التحقق', frame.validationReadyAt),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Divider(height: 1),
+                  ),
+                  _dateRow('آخر محاولة', frame.lastAttemptAt),
+                  _dateRow('آخر نتيجة مكتملة', frame.lastCompletedAt),
+                ],
+              ),
+            ),
+            if (frame.currentReasonCodes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'سبب الحالة الحالية: ${frame.currentReasonCodes.map(_label).join('، ')}',
+                style: const TextStyle(
+                  color: QuantTheme.amber,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  height: 1.55,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: decisionColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: decisionColor.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.verified_outlined,
+                    size: 16,
+                    color: decisionColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'قرار آخر نتيجة: ${frame.decision == null ? 'غير متاح' : _label(frame.decision!)}',
+                      style: TextStyle(
+                        color: frame.decision == null
+                            ? QuantTheme.textSecondary
+                            : decisionColor,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (frame.reasonCodes.isEmpty)
+              const Text(
+                'الأسباب: غير متاحة',
+                style: TextStyle(
+                  color: QuantTheme.muted,
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              )
+            else ...[
+              const Text(
+                'أسباب القرار:',
+                style: TextStyle(
+                  color: QuantTheme.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: frame.reasonCodes
+                    .map(
+                      (code) => Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: QuantTheme.raised,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: QuantTheme.line),
+                        ),
+                        child: Text(
+                          _label(code),
+                          style: const TextStyle(
+                            color: QuantTheme.textSecondary,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+            _metrics('المرشح', frame.candidateMetrics, QuantTheme.cyan),
+            _metrics('النموذج الحالي', frame.incumbentMetrics, QuantTheme.amber),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dateRow(String label, DateTime? value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                style: const TextStyle(color: QuantTheme.muted, fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              _time(value),
+              textDirection: TextDirection.ltr,
+              style: QuantTheme.tabularNumberStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: value == null
+                    ? QuantTheme.muted
+                    : QuantTheme.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _metrics(
+    String title,
+    Map<String, dynamic> metrics,
+    Color accent,
+  ) {
+    final visibleEntries = metrics.entries
+        .where((e) => e.value is num || e.value is String || e.value is bool)
+        .toList();
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: QuantTheme.background,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: accent.withValues(alpha: 0.25)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(
-                  color: QuantTheme.raised,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  frame.timeframe,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: QuantTheme.cyan,
-                  ),
+                  color: accent,
+                  shape: BoxShape.circle,
                 ),
               ),
-              const Spacer(),
-              Flexible(
-                flex: 4,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _phaseColor(frame.phase).withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: _phaseColor(frame.phase).withValues(alpha: .35),
-                    ),
-                  ),
-                  child: Text(
-                    _label(frame.phase),
-                    style: TextStyle(
-                      color: _phaseColor(frame.phase),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+              const SizedBox(width: 7),
+              Text(
+                title,
+                style: TextStyle(
+                  color: accent,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          _date('أهلية المحاولة التالية', frame.nextEligibleAt),
-          if (frame.currentReasonCodes.isNotEmpty)
-            Text(
-              'سبب الحالة الحالية: ${frame.currentReasonCodes.map(_label).join('، ')}',
-              style: const TextStyle(color: QuantTheme.amber, height: 1.6),
-            ),
-          _date('جاهزية بيانات التحقق', frame.validationReadyAt),
-          const Divider(height: 26),
-          _date('آخر محاولة', frame.lastAttemptAt),
-          _date('آخر نتيجة مكتملة', frame.lastCompletedAt),
-          const SizedBox(height: 10),
-          Text(
-            'قرار آخر نتيجة: ${frame.decision == null ? 'غير متاح' : _label(frame.decision!)}',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
           const SizedBox(height: 8),
-          Text(
-            'الأسباب: ${frame.reasonCodes.isEmpty ? 'غير متاحة' : frame.reasonCodes.map(_label).join('، ')}',
-            style: const TextStyle(
-              color: QuantTheme.muted,
-              fontSize: 12,
-              height: 1.6,
-            ),
-          ),
-          _metrics('المرشح', frame.candidateMetrics),
-          _metrics('النموذج الحالي', frame.incumbentMetrics),
+          if (visibleEntries.isEmpty)
+            const Text(
+              'لا توجد مقاييس مؤكدة',
+              style: TextStyle(color: QuantTheme.muted, fontSize: 12),
+            )
+          else
+            for (final entry in visibleEntries)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3.5),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _label(entry.key),
+                        style: const TextStyle(
+                          color: QuantTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${entry.value}',
+                      textDirection: TextDirection.ltr,
+                      style: QuantTheme.tabularNumberStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: QuantTheme.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
         ],
       ),
-    ),
-  );
-  Widget _date(String label, DateTime? value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        Text(
-          '$label:',
-          style: const TextStyle(color: QuantTheme.muted, fontSize: 12),
-        ),
-        Text(
-          _time(value),
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      ],
-    ),
-  );
-  Widget _metrics(String title, Map<String, dynamic> metrics) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(top: 14),
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: QuantTheme.background,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: QuantTheme.line),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: QuantTheme.cyan,
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (metrics.isEmpty)
-          const Text(
-            'لا توجد مقاييس مؤكدة',
-            style: TextStyle(color: QuantTheme.muted, fontSize: 12),
-          ),
-        for (final entry in metrics.entries.where(
-          (e) => e.value is num || e.value is String || e.value is bool,
-        ))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(
-              '${_label(entry.key)}: ${entry.value}',
-              style: const TextStyle(fontSize: 12, height: 1.5),
-            ),
-          ),
-      ],
-    ),
-  );
+    );
+  }
+
   String _time(DateTime? date) => date == null
       ? 'غير متاح'
       : '${date.year}/${date.month}/${date.day} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
+
   String _label(String key) =>
       const {
         'unknown': 'غير معروف',

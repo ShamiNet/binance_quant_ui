@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/portfolio_holding.dart';
+import '../../quant_theme.dart';
 import '../../services/quant_api_service.dart';
 import '../info_explain_box.dart';
 
@@ -25,75 +26,205 @@ Future<void> showSellConfirmationDialog({
           return Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              backgroundColor: const Color(0xFF161D2C),
+              backgroundColor: QuantTheme.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: Color(0xFF2B3750)),
+                side: const BorderSide(color: QuantTheme.line),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.sell_outlined, color: Colors.redAccent),
-                  const SizedBox(width: 8),
-                  Text(
-                    'تأكيد بيع فوري (${holding.symbol})',
-                    style: const TextStyle(color: Colors.white, fontSize: 16),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: QuantTheme.crimson.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: QuantTheme.crimson.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.sell_outlined,
+                      color: QuantTheme.crimson,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'تأكيد بيع فوري (${holding.symbol})',
+                      style: const TextStyle(
+                        color: QuantTheme.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 420,
+                width: 430,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'الكمية المتاحة: ${holding.freeQty} ${holding.asset}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: QuantTheme.background,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: QuantTheme.line),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'الكمية المتاحة:',
+                                style: TextStyle(
+                                  color: QuantTheme.muted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                              Text(
+                                '${holding.freeQty.toStringAsFixed(6)} ${holding.asset}',
+                                textDirection: TextDirection.ltr,
+                                style: QuantTheme.tabularNumberStyle(
+                                  color: QuantTheme.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 7),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'القيمة التقديرية:',
+                                style: TextStyle(
+                                  color: QuantTheme.muted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                              Text(
+                                '\$${holding.valueUsdt.toStringAsFixed(2)}',
+                                textDirection: TextDirection.ltr,
+                                style: QuantTheme.tabularNumberStyle(
+                                  color: QuantTheme.amber,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'القيمة التقديرية: \$${holding.valueUsdt.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        color: Colors.amberAccent,
-                        fontSize: 13,
-                      ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          'تحديد سريع:',
+                          style: TextStyle(
+                            color: QuantTheme.muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        for (final pct in [25, 50, 75, 100])
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: isSubmitting
+                                ? null
+                                : () {
+                                    final targetQty =
+                                        holding.freeQty * (pct / 100.0);
+                                    qtyController.text =
+                                        targetQty.toStringAsFixed(6);
+                                    setState(() => errorMsg = null);
+                                  },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: QuantTheme.raised,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: QuantTheme.line),
+                              ),
+                              child: Text(
+                                '$pct%',
+                                textDirection: TextDirection.ltr,
+                                style: QuantTheme.tabularNumberStyle(
+                                  color: pct == 100
+                                      ? QuantTheme.crimson
+                                      : QuantTheme.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     InfoExplainBox(
                       title: 'كمية البيع الفوري (${holding.asset})',
-                      benefit: 'تحدد عدد الوحدات التي تريد بيعها وتحويلها فوراً إلى رصيد USDT.',
-                      howToUse: 'اترك الرقم الافتراضي لبيع كامل الكمية المتاحة، أو أدخل نصف الكمية لجني ربح جزئي.',
-                      accentColor: Colors.redAccent,
+                      benefit:
+                          'تحدد عدد الوحدات التي تريد بيعها وتحويلها فوراً إلى رصيد USDT.',
+                      howToUse:
+                          'اترك الرقم الافتراضي لبيع كامل الكمية المتاحة، أو أدخل نصف الكمية لجني ربح جزئي.',
+                      accentColor: QuantTheme.crimson,
                       child: TextField(
                         controller: qtyController,
+                        textDirection: TextDirection.ltr,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                        style: QuantTheme.tabularNumberStyle(
+                          color: QuantTheme.textPrimary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
                         ),
                         decoration: InputDecoration(
                           labelText: 'الكمية المراد بيعها',
-                          labelStyle: const TextStyle(color: Colors.white70),
-                          filled: true,
-                          fillColor: const Color(0xFF101522),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                          suffixText: holding.asset,
+                          suffixStyle: const TextStyle(
+                            color: QuantTheme.amber,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                     ),
                     if (errorMsg != null) ...[
                       const SizedBox(height: 10),
-                      Text(
-                        errorMsg!,
-                        style: const TextStyle(
-                          color: Colors.redAccent,
-                          fontSize: 12,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: QuantTheme.crimson.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: QuantTheme.crimson.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          errorMsg!,
+                          style: const TextStyle(
+                            color: QuantTheme.crimson,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -107,14 +238,18 @@ Future<void> showSellConfirmationDialog({
                       : () => Navigator.of(ctx).pop(),
                   child: const Text(
                     'إلغاء',
-                    style: TextStyle(color: Colors.white60),
+                    style: TextStyle(color: QuantTheme.muted),
                   ),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF5252),
+                    backgroundColor: QuantTheme.crimson,
                     foregroundColor: Colors.white,
-                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 13,
+                    ),
                   ),
                   onPressed: isSubmitting
                       ? null
@@ -157,7 +292,7 @@ Future<void> showSellConfirmationDialog({
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.check),
+                      : const Icon(Icons.check_rounded, size: 18),
                   label: Text(
                     isSubmitting ? 'جاري البيع...' : 'تأكيد البيع الفوري',
                   ),
@@ -169,4 +304,5 @@ Future<void> showSellConfirmationDialog({
       );
     },
   );
+  qtyController.dispose();
 }

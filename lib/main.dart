@@ -1,13 +1,26 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import 'quant_theme.dart';
 import 'screens/dashboard_screen.dart';
 import 'services/api_credentials.dart';
-import 'quant_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ApiCredentials.initialize();
   runApp(const BinanceQuantApp());
+}
+
+class _QuantScrollBehavior extends MaterialScrollBehavior {
+  const _QuantScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
 
 class BinanceQuantApp extends StatelessWidget {
@@ -16,9 +29,10 @@ class BinanceQuantApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Binance Spot Quant & AI',
+      title: 'ارتقاء | منصة التحليل الكمي والذكاء الاصطناعي',
       debugShowCheckedModeBanner: false,
       theme: QuantTheme.dark,
+      scrollBehavior: const _QuantScrollBehavior(),
       home: const DashboardScreen(),
     );
   }

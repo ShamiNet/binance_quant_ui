@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../quant_theme.dart';
 import '../info_explain_box.dart';
 
 class ScannerControlBar extends StatelessWidget {
@@ -40,42 +41,45 @@ class ScannerControlBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return InfoExplainBox(
       title: 'لوحة تحكم الماسح الفوري المباشر (Market Scanner)',
-      benefit: 'تفحص عشرات العملات الأعلى سيولة في بايننس دفعة واحدة وتستبعد القمم والعملات ذات الضغط البيعي.',
-      howToUse: 'اختر الفريم الزمني وعدد العملات ثم اضغط (بدء فحص السوق) للحصول على أفضل الفرص الجاهزة.',
-      accentColor: const Color.fromARGB(255, 243, 192, 91),
+      benefit:
+          'تفحص عشرات العملات الأعلى سيولة في بايننس دفعة واحدة وتستبعد القمم والعملات ذات الضغط البيعي.',
+      howToUse:
+          'اختر الفريم الزمني وعدد العملات ثم اضغط (بدء فحص السوق) للحصول على أفضل الفرص الجاهزة.',
+      accentColor: QuantTheme.amber,
       showHelpIcon: true,
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color.fromARGB(255, 19, 32, 49),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color.fromARGB(255, 43, 65, 85)),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: QuantTheme.glassCardDecoration(radius: 14),
         child: Wrap(
-          spacing: 20,
+          spacing: 14,
           runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             InfoExplainBox(
               title: 'الفريم الزمني للفحص (Timeframe)',
               benefit: 'يحدد مدة كل شمعة يابانية أثناء فحص السوق.',
-              howToUse: 'للمبتدئين: فريم 1h أو 4h يعطي إشارات أكثر هدوءاً وموثوقية من الفريمات السريعة.',
-              accentColor: Colors.amberAccent,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'الفريم الزمني:',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(width: 8),
-                  DropdownButton<String>(
+              howToUse:
+                  'للمبتدئين: فريم 1h أو 4h يعطي إشارات أكثر هدوءاً وموثوقية من الفريمات السريعة.',
+              accentColor: QuantTheme.amber,
+              child: _controlBox(
+                icon: Icons.schedule_rounded,
+                iconColor: QuantTheme.amber,
+                label: 'الفريم:',
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
                     value: selectedTimeframe,
-                    dropdownColor: const Color.fromARGB(255, 25, 42, 61),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                    isDense: true,
+                    dropdownColor: QuantTheme.raised,
+                    icon: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: QuantTheme.muted,
+                      size: 18,
+                    ),
+                    style: QuantTheme.tabularNumberStyle(
+                      color: QuantTheme.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
                     items: timeframes
                         .map(
@@ -88,34 +92,40 @@ class ScannerControlBar extends StatelessWidget {
                       }
                     },
                   ),
-                ],
+                ),
               ),
             ),
             InfoExplainBox(
               title: 'نطاق العملات الأعلى سيولة',
-              benefit: 'يختار أكبر العملات من حيث حجم التداول اليومي لتجنب العملات الضعيفة أو المتلاعب بها.',
-              howToUse: '35 عملة هو الخيار المتوازن بين سرعة الفحص وتغطية أهم الفرص في السوق.',
-              accentColor: Colors.cyanAccent,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'أعلى العملات سيولة:',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(width: 8),
-                  DropdownButton<int>(
+              benefit:
+                  'يختار أكبر العملات من حيث حجم التداول اليومي لتجنب العملات الضعيفة أو المتلاعب بها.',
+              howToUse:
+                  '35 عملة هو الخيار المتوازن بين سرعة الفحص وتغطية أهم الفرص في السوق.',
+              accentColor: QuantTheme.cyan,
+              child: _controlBox(
+                icon: Icons.bar_chart_rounded,
+                iconColor: QuantTheme.cyan,
+                label: 'النطاق:',
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<int>(
                     value: topCoins,
-                    dropdownColor: const Color.fromARGB(255, 25, 42, 61),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                    isDense: true,
+                    dropdownColor: QuantTheme.raised,
+                    icon: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: QuantTheme.muted,
+                      size: 18,
+                    ),
+                    style: QuantTheme.tabularNumberStyle(
+                      color: QuantTheme.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
                     items: [15, 25, 35, 50]
                         .map(
                           (n) => DropdownMenuItem(
                             value: n,
-                            child: Text('$n عملة'),
+                            child: Text('أعلى $n عملة'),
                           ),
                         )
                         .toList(),
@@ -123,111 +133,217 @@ class ScannerControlBar extends StatelessWidget {
                       if (val != null) onTopCoinsChanged(val);
                     },
                   ),
-                ],
+                ),
               ),
             ),
             InfoExplainBox(
               title: 'عتبة ثقة الذكاء الاصطناعي (AI Threshold)',
-              benefit: 'الحد الأدنى لدرجة ثقة نموذج AI المطلوبة لقبول الإشارة وعرضها لك.',
-              howToUse: 'اترك الخيار التلقائي مفعلاً ليختار النظام العتبة المثلى المحسوبة لكل فريم.',
-              accentColor: Colors.tealAccent,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Checkbox(
-                    value: useAutoThreshold,
-                    activeColor: Colors.tealAccent,
-                    checkColor: Colors.black,
-                    onChanged: (val) async {
-                      await onAutoThresholdChanged(val ?? true);
-                    },
+              benefit:
+                  'الحد الأدنى لدرجة ثقة نموذج AI المطلوبة لقبول الإشارة وعرضها لك.',
+              howToUse:
+                  'اترك الخيار التلقائي مفعلاً ليختار النظام العتبة المثلى المحسوبة لكل فريم.',
+              accentColor: QuantTheme.emerald,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: QuantTheme.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: useAutoThreshold
+                        ? QuantTheme.emerald.withValues(alpha: 0.45)
+                        : QuantTheme.line,
                   ),
-                  Text(
-                    useAutoThreshold
-                        ? 'عتبة AI المثلى (تلقائي): ${minAiConfidence.toStringAsFixed(1)}%'
-                        : 'الحد الأدنى لثقة AI: ${minAiConfidence.toInt()}%',
-                    style: TextStyle(
-                      color: useAutoThreshold
-                          ? Colors.tealAccent
-                          : Colors.white70,
-                      fontWeight: useAutoThreshold
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                    ),
-                  ),
-                  if (!useAutoThreshold)
-                    SizedBox(
-                      width: 140,
-                      child: Slider(
-                        value: minAiConfidence,
-                        min: 30,
-                        max: 80,
-                        divisions: 10,
-                        activeColor: const Color.fromARGB(255, 243, 192, 91),
-                        onChanged: onMinConfidenceChanged,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () async {
+                        await onAutoThresholdChanged(!useAutoThreshold);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              useAutoThreshold
+                                  ? Icons.auto_awesome_rounded
+                                  : Icons.tune_rounded,
+                              size: 16,
+                              color: useAutoThreshold
+                                  ? QuantTheme.emerald
+                                  : QuantTheme.amber,
+                            ),
+                            const SizedBox(width: 7),
+                            Text(
+                              useAutoThreshold
+                                  ? 'عتبة AI المثلى (تلقائي): ${minAiConfidence.toStringAsFixed(1)}%'
+                                  : 'عتبة AI يدوية: ${minAiConfidence.toInt()}%',
+                              style: QuantTheme.tabularNumberStyle(
+                                color: useAutoThreshold
+                                    ? QuantTheme.emerald
+                                    : QuantTheme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                ],
+                    if (!useAutoThreshold) ...[
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 135,
+                        height: 24,
+                        child: Slider(
+                          value: minAiConfidence,
+                          min: 30,
+                          max: 80,
+                          divisions: 10,
+                          onChanged: onMinConfidenceChanged,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
             InfoExplainBox(
               title: 'إشعارات تيليجرام الفورية',
-              benefit: 'يرسل تفاصيل أي فرصة شراء مكتشفة إلى بوت تيليجرام الخاص بك فوراً.',
-              howToUse: 'فعّله لمتابعة الفرص على هاتفك دون الحاجة للبقاء أمام الشاشة.',
-              accentColor: Colors.lightBlueAccent,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Checkbox(
-                    value: notifyTelegram,
-                    activeColor: const Color.fromARGB(255, 243, 192, 91),
-                    onChanged: (val) => onNotifyTelegramChanged(val ?? true),
+              benefit:
+                  'يرسل تفاصيل أي فرصة شراء مكتشفة إلى بوت تيليجرام الخاص بك فوراً.',
+              howToUse:
+                  'فعّله لمتابعة الفرص على هاتفك دون الحاجة للبقاء أمام الشاشة.',
+              accentColor: QuantTheme.cyan,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => onNotifyTelegramChanged(!notifyTelegram),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  const Text(
-                    'إرسال لتيليجرام',
-                    style: TextStyle(color: Colors.white70),
+                  decoration: BoxDecoration(
+                    color: notifyTelegram
+                        ? QuantTheme.cyan.withValues(alpha: 0.12)
+                        : QuantTheme.background,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: notifyTelegram
+                          ? QuantTheme.cyan.withValues(alpha: 0.5)
+                          : QuantTheme.line,
+                    ),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        notifyTelegram
+                            ? Icons.send_rounded
+                            : Icons.notifications_off_outlined,
+                        size: 16,
+                        color: notifyTelegram
+                            ? QuantTheme.cyan
+                            : QuantTheme.muted,
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        'تنبيه تيليجرام',
+                        style: TextStyle(
+                          color: notifyTelegram
+                              ? QuantTheme.cyan
+                              : QuantTheme.muted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             InfoExplainBox(
               title: 'زر بدء فحص السوق',
-              benefit: 'يشغّل التحليل الفني والذكاء الاصطناعي وفلتر القمم ودفتر الأوامر على السوق الآن.',
-              howToUse: 'اضغط وانتظر بضع ثوانٍ؛ ستظهر لك فقط العملات التي اجتازت جميع الفلاتر بنجاح.',
-              accentColor: const Color(0xFF00E676),
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color.fromARGB(255, 243, 192, 91),
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+              benefit:
+                  'يشغّل التحليل الفني والذكاء الاصطناعي وفلتر القمم ودفتر الأوامر على السوق الآن.',
+              howToUse:
+                  'اضغط وانتظر بضع ثوانٍ؛ ستظهر لك فقط العملات التي اجتازت جميع الفلاتر بنجاح.',
+              accentColor: QuantTheme.emerald,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: (!isScanning && isServerOnline)
+                      ? [
+                          BoxShadow(
+                            color: QuantTheme.amber.withValues(alpha: 0.25),
+                            blurRadius: 12,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : null,
                 ),
-                onPressed: (isScanning || !isServerOnline)
-                    ? null
-                    : onStartScanPressed,
-                icon: isScanning
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.black,
-                        ),
-                      )
-                    : const Icon(Icons.search),
-                label: Text(
-                  isScanning ? 'جاري فحص السوق...' : 'بدء فحص السوق',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                child: ElevatedButton.icon(
+                  onPressed: (isScanning || !isServerOnline)
+                      ? null
+                      : onStartScanPressed,
+                  icon: isScanning
+                      ? const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: QuantTheme.background,
+                          ),
+                        )
+                      : const Icon(Icons.radar_rounded, size: 19),
+                  label: Text(
+                    isScanning ? 'جاري فحص السوق...' : 'بدء فحص السوق',
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _controlBox({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: QuantTheme.background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: QuantTheme.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: iconColor),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: QuantTheme.muted,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(width: 8),
+          child,
+        ],
       ),
     );
   }

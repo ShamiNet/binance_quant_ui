@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import 'workspace_heading.dart';
-
 import '../models/backtest_result.dart';
+import '../quant_theme.dart';
 import '../services/quant_api_service.dart';
 import 'backtest/backtest_metrics_grid.dart';
 import 'backtest/backtest_trades_table.dart';
 import 'backtest/equity_curve_chart.dart';
 import 'backtest/strategy_optimizer_panel.dart';
 import 'backtest/walk_forward_panel.dart';
+import 'workspace_heading.dart';
 
 class BacktestTabView extends StatefulWidget {
   final QuantApiService apiService;
@@ -33,6 +33,14 @@ class _BacktestTabViewState extends State<BacktestTabView> {
   String? _error;
   PortfolioBacktestResult? _result;
 
+  @override
+  void dispose() {
+    _symbolsCtrl.dispose();
+    _capitalCtrl.dispose();
+    _tradeCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _runTest() async {
     setState(() {
       _loading = true;
@@ -55,8 +63,10 @@ class _BacktestTabViewState extends State<BacktestTabView> {
         slMult: _slMult,
         tpMult: _tpMult,
       );
+      if (!mounted) return;
       setState(() => _result = res);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -76,15 +86,11 @@ class _BacktestTabViewState extends State<BacktestTabView> {
           const WorkspaceHeading(
             title: 'اختبار الاستراتيجية',
             subtitle: 'قارن النتائج التاريخية وتحقق من ثبات الأداء عبر الزمن.',
-            icon: Icons.query_stats,
+            icon: Icons.query_stats_rounded,
           ),
           Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color.fromARGB(255, 19, 32, 49),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white12),
-            ),
+            padding: const EdgeInsets.all(16),
+            decoration: QuantTheme.glassCardDecoration(radius: 14),
             child: Wrap(
               spacing: 12,
               runSpacing: 12,
@@ -94,103 +100,195 @@ class _BacktestTabViewState extends State<BacktestTabView> {
                   width: 245,
                   child: TextField(
                     controller: _symbolsCtrl,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      color: QuantTheme.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'العملات (مفصولة بفاصلة)',
-                      labelStyle: TextStyle(color: Colors.white60),
+                      prefixIcon: Icon(Icons.toll_rounded, size: 17),
+                      isDense: true,
                     ),
                   ),
                 ),
-                DropdownButton<String>(
-                  value: _timeframe,
-                  dropdownColor: const Color(0xFF1B2434),
-                  style: const TextStyle(color: Colors.white),
-                  items: ['15m', '1h', '4h', '1d']
-                      .map(
-                        (tf) => DropdownMenuItem(
-                          value: tf,
-                          child: Text('فريم $tf'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) => setState(() => _timeframe = v ?? '1h'),
+                _dropdownShell(
+                  icon: Icons.schedule_rounded,
+                  iconColor: QuantTheme.amber,
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _timeframe,
+                      isDense: true,
+                      dropdownColor: QuantTheme.raised,
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: QuantTheme.muted,
+                        size: 18,
+                      ),
+                      style: QuantTheme.tabularNumberStyle(
+                        color: QuantTheme.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      items: ['15m', '1h', '4h', '1d']
+                          .map(
+                            (tf) => DropdownMenuItem(
+                              value: tf,
+                              child: Text('فريم $tf'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _timeframe = v ?? '1h'),
+                    ),
+                  ),
                 ),
-                DropdownButton<int>(
-                  value: _candles,
-                  dropdownColor: const Color(0xFF1B2434),
-                  style: const TextStyle(color: Colors.white),
-                  items: [555, 999, 1555, 2555]
-                      .map(
-                        (c) =>
-                            DropdownMenuItem(value: c, child: Text('$c شمعة')),
-                      )
-                      .toList(),
-                  onChanged: (v) => setState(() => _candles = v ?? 1555),
+                _dropdownShell(
+                  icon: Icons.candlestick_chart_rounded,
+                  iconColor: QuantTheme.cyan,
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _candles,
+                      isDense: true,
+                      dropdownColor: QuantTheme.raised,
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: QuantTheme.muted,
+                        size: 18,
+                      ),
+                      style: QuantTheme.tabularNumberStyle(
+                        color: QuantTheme.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      items: [555, 999, 1555, 2555]
+                          .map(
+                            (c) => DropdownMenuItem(
+                              value: c,
+                              child: Text('$c شمعة'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _candles = v ?? 1555),
+                    ),
+                  ),
                 ),
                 SizedBox(
-                  width: 95,
+                  width: 112,
                   child: TextField(
                     controller: _capitalCtrl,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    textDirection: TextDirection.ltr,
+                    style: QuantTheme.tabularNumberStyle(
+                      color: QuantTheme.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'رأس المال \$',
-                      labelStyle: TextStyle(color: Colors.white60),
+                      isDense: true,
                     ),
                   ),
                 ),
                 SizedBox(
-                  width: 95,
+                  width: 105,
                   child: TextField(
                     controller: _tradeCtrl,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    textDirection: TextDirection.ltr,
+                    style: QuantTheme.tabularNumberStyle(
+                      color: QuantTheme.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'الصفقة \$',
-                      labelStyle: TextStyle(color: Colors.white60),
+                      isDense: true,
                     ),
                   ),
                 ),
-                Text(
-                  'SL: ${_slMult}x | TP: ${_tpMult}x',
-                  style: const TextStyle(
-                    color: Colors.cyanAccent,
-                    fontSize: 12,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 9,
+                  ),
+                  decoration: QuantTheme.pillBadgeDecoration(
+                    QuantTheme.cyan,
+                    radius: 10,
+                    fillAlpha: 0.1,
+                  ),
+                  child: Text(
+                    'SL: ${_slMult}x  |  TP: ${_tpMult}x',
+                    textDirection: TextDirection.ltr,
+                    style: QuantTheme.tabularNumberStyle(
+                      color: QuantTheme.cyan,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Switch(
-                      value: _useAi,
-                      activeThumbColor: const Color.fromARGB(255, 243, 192, 91),
-                      onChanged: (v) => setState(() => _useAi = v),
-                    ),
-                    const Text(
-                      'فلتر AI',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ],
-                ),
-                ElevatedButton.icon(
-                  onPressed: _loading ? null : _runTest,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color.fromARGB(255, 243, 192, 91),
-                    foregroundColor: Colors.black,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
                   ),
-                  icon: _loading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.black,
-                          ),
-                        )
-                      : const Icon(Icons.play_arrow_rounded),
-                  label: Text(
-                    _loading ? 'جاري الاختبار...' : 'تشغيل الاختبار الرجعي',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  decoration: BoxDecoration(
+                    color: QuantTheme.background,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: _useAi
+                          ? QuantTheme.emerald.withValues(alpha: 0.45)
+                          : QuantTheme.line,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: 32,
+                        child: Switch(
+                          value: _useAi,
+                          onChanged: (v) => setState(() => _useAi = v),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'فلتر AI',
+                        style: TextStyle(
+                          color: _useAi
+                              ? QuantTheme.emerald
+                              : QuantTheme.muted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: !_loading
+                        ? [
+                            BoxShadow(
+                              color: QuantTheme.amber.withValues(alpha: 0.24),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: ElevatedButton.icon(
+                    onPressed: _loading ? null : _runTest,
+                    icon: _loading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: QuantTheme.background,
+                            ),
+                          )
+                        : const Icon(Icons.play_arrow_rounded, size: 20),
+                    label: Text(
+                      _loading ? 'جاري الاختبار...' : 'تشغيل الاختبار الرجعي',
+                    ),
                   ),
                 ),
               ],
@@ -217,7 +315,36 @@ class _BacktestTabViewState extends State<BacktestTabView> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Color(0xFFF6465D))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: QuantTheme.crimson.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: QuantTheme.crimson.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: QuantTheme.crimson,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: QuantTheme.crimson,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
           if (_result != null) ...[
             const SizedBox(height: 14),
@@ -230,6 +357,29 @@ class _BacktestTabViewState extends State<BacktestTabView> {
             const SizedBox(height: 14),
             BacktestTradesTable(trades: _result!.recentTrades),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _dropdownShell({
+    required IconData icon,
+    required Color iconColor,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: QuantTheme.background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: QuantTheme.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: iconColor),
+          const SizedBox(width: 7),
+          child,
         ],
       ),
     );

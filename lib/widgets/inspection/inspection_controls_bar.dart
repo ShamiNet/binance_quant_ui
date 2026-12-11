@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/coin_report.dart';
 import '../../models/spot_signal.dart';
+import '../../quant_theme.dart';
 import '../info_explain_box.dart';
 import 'inspection_formatters.dart';
 
@@ -51,21 +52,21 @@ class InspectionTopControlBar extends StatelessWidget {
     final updateLabel = lastUpdatedAt != null
         ? '${lastUpdatedAt!.hour.toString().padLeft(2, '0')}:${lastUpdatedAt!.minute.toString().padLeft(2, '0')}:${lastUpdatedAt!.second.toString().padLeft(2, '0')}'
         : '--:--:--';
+    final currentSymbol = symbolController.text.trim().toUpperCase();
 
     return InfoExplainBox(
       title: 'شريط التحكم والفحص اللحظي',
-      benefit: 'يتيح اختيار أي زوج عملات وفحصه فورياً أو تدريب نموذج الذكاء الاصطناعي على الفريم الحالي.',
-      howToUse: 'اكتب رمز العملة أو اخترها من الأزرار السريعة، وفعّل التحديث اللحظي لمتابعة تغير الإشارات والنصيحة تلقائياً.',
-      accentColor: Colors.blueAccent,
+      benefit:
+          'يتيح اختيار أي زوج عملات وفحصه فورياً أو تدريب نموذج الذكاء الاصطناعي على الفريم الحالي.',
+      howToUse:
+          'اكتب رمز العملة أو اخترها من الأزرار السريعة، وفعّل التحديث اللحظي لمتابعة تغير الإشارات والنصيحة تلقائياً.',
+      accentColor: QuantTheme.cyan,
       showHelpIcon: true,
       child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A1F2E),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white10),
-        ),
+        padding: const EdgeInsets.all(14),
+        decoration: QuantTheme.glassCardDecoration(radius: 14),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(
               spacing: 10,
@@ -73,22 +74,20 @@ class InspectionTopControlBar extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SizedBox(
-                  width: 170,
+                  width: 175,
                   child: TextField(
                     controller: symbolController,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                    textDirection: TextDirection.ltr,
+                    style: QuantTheme.tabularNumberStyle(
+                      color: QuantTheme.textPrimary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
                     ),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'رمز العملة',
-                      labelStyle: const TextStyle(color: Colors.white60),
+                      hintText: 'SOL/USDT',
+                      prefixIcon: Icon(Icons.currency_exchange_rounded, size: 17),
                       isDense: true,
-                      filled: true,
-                      fillColor: const Color(0xFF121622),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
                     ),
                     onSubmitted: (val) {
                       final sym = val.trim().toUpperCase();
@@ -102,22 +101,36 @@ class InspectionTopControlBar extends StatelessWidget {
                   onPressed: (!isServerOnline || isInspecting)
                       ? null
                       : () => onInspectPressed(),
-                  icon: const Icon(Icons.search, size: 18),
-                  label: const Text('فحص الآن'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2962FF),
-                    foregroundColor: Colors.white,
+                    backgroundColor: QuantTheme.cyan,
+                    foregroundColor: QuantTheme.background,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 13,
+                      vertical: 14,
                     ),
+                  ),
+                  icon: isInspecting
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: QuantTheme.background,
+                          ),
+                        )
+                      : const Icon(Icons.search_rounded, size: 18),
+                  label: const Text(
+                    'فحص الآن',
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
                 InfoExplainBox(
                   title: 'تدريب نموذج AI للفريم الحالي',
-                  benefit: 'يسحب البيانات التاريخية لأعلى 10 عملات ويدرّب خوارزمية LightGBM و CatBoost و XGBoost على سلوك السعر الحديث.',
-                  howToUse: 'اضغط لتحديث ذكاء النموذج عند تغير حركة السوق على فريمات 1m أو 15m أو 1h أو 4h.',
-                  accentColor: Colors.amber,
+                  benefit:
+                      'يسحب البيانات التاريخية لأعلى 10 عملات ويدرّب خوارزمية LightGBM و CatBoost و XGBoost على سلوك السعر الحديث.',
+                  howToUse:
+                      'اضغط لتحديث ذكاء النموذج عند تغير حركة السوق على فريمات 1m أو 15m أو 1h أو 4h.',
+                  accentColor: QuantTheme.amber,
                   child: OutlinedButton.icon(
                     onPressed: (!isServerOnline || isTrainingAi)
                         ? null
@@ -126,98 +139,196 @@ class InspectionTopControlBar extends StatelessWidget {
                         ? const SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: QuantTheme.amber,
+                            ),
                           )
                         : const Icon(
-                            Icons.psychology,
+                            Icons.psychology_rounded,
                             size: 18,
-                            color: Colors.amber,
+                            color: QuantTheme.amber,
                           ),
                     label: Text(
                       isTrainingAi
                           ? 'جاري تدريب AI...'
                           : 'تدريب AI لفريم ($selectedTimeframe)',
-                      style: const TextStyle(color: Colors.amber),
+                      style: const TextStyle(
+                        color: QuantTheme.amber,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.amber),
+                      backgroundColor: QuantTheme.amber.withValues(alpha: 0.08),
+                      side: BorderSide(
+                        color: QuantTheme.amber.withValues(alpha: 0.5),
+                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 13,
+                        vertical: 14,
                       ),
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Switch(
-                      value: isAutoRefresh,
-                      activeThumbColor: const Color(0xFF00E676),
-                      onChanged: onAutoRefreshChanged,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: QuantTheme.background,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isAutoRefresh
+                          ? QuantTheme.emerald.withValues(alpha: 0.45)
+                          : QuantTheme.line,
                     ),
-                    Text(
-                      isAutoRefresh
-                          ? 'تحديث لحظي ($updateLabel)'
-                          : 'تحديث متوقف',
-                      style: TextStyle(
-                        color: isAutoRefresh
-                            ? Colors.greenAccent
-                            : Colors.white54,
-                        fontSize: 12,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: 30,
+                        child: Switch(
+                          value: isAutoRefresh,
+                          onChanged: onAutoRefreshChanged,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Icon(
+                        isAutoRefresh
+                            ? Icons.sensors_rounded
+                            : Icons.pause_circle_outline_rounded,
+                        size: 15,
+                        color: isAutoRefresh
+                            ? QuantTheme.emerald
+                            : QuantTheme.muted,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        isAutoRefresh
+                            ? 'تحديث لحظي ($updateLabel)'
+                            : 'تحديث متوقف',
+                        style: QuantTheme.tabularNumberStyle(
+                          color: isAutoRefresh
+                              ? QuantTheme.emerald
+                              : QuantTheme.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 if (report != null)
                   InfoExplainBox(
                     title: 'تنفيذ شراء ذكي (Testnet)',
-                    benefit: 'يفتح حاسبة حجم المركز وفق نسبة المخاطرة ويفعّل الحماية الآلية في الخلفية.',
-                    howToUse: 'اضغط لاختيار نسبة المخاطرة وتفعيل Break-Even و Trailing Stop تلقائياً.',
-                    accentColor: const Color(0xFF00E676),
-                    child: ElevatedButton.icon(
-                      onPressed: !isServerOnline
-                          ? null
-                          : () => onBuyPressed(reportToSpotSignal(report!)),
-                      icon: const Icon(Icons.shopping_cart_checkout, size: 18),
-                      label: const Text('تنفيذ شراء (Testnet)'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00C853),
-                        foregroundColor: Colors.black,
-                        textStyle: const TextStyle(fontWeight: FontWeight.bold),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 13,
+                    benefit:
+                        'يفتح حاسبة حجم المركز وفق نسبة المخاطرة ويفعّل الحماية الآلية في الخلفية.',
+                    howToUse:
+                        'اضغط لاختيار نسبة المخاطرة وتفعيل Break-Even و Trailing Stop تلقائياً.',
+                    accentColor: QuantTheme.emerald,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: isServerOnline
+                            ? [
+                                BoxShadow(
+                                  color: QuantTheme.emerald
+                                      .withValues(alpha: 0.22),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: ElevatedButton.icon(
+                        onPressed: !isServerOnline
+                            ? null
+                            : () => onBuyPressed(reportToSpotSignal(report!)),
+                        icon: const Icon(
+                          Icons.shopping_cart_checkout_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('تنفيذ شراء (Testnet)'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: QuantTheme.emerald,
+                          foregroundColor: QuantTheme.background,
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
                         ),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _quickSymbols.map((sym) {
-                  final isSelected =
-                      sym == symbolController.text.trim().toUpperCase();
-                  return Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: ChoiceChip(
-                      label: Text(sym),
-                      selected: isSelected,
-                      onSelected: (_) => onInspectPressed(sym),
-                      selectedColor: const Color(0xFF2962FF),
-                      backgroundColor: const Color(0xFF121622),
-                      labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : Colors.white70,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Text(
+                  'وصول سريع:',
+                  style: TextStyle(
+                    color: QuantTheme.muted,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _quickSymbols.map((sym) {
+                        final isSelected = sym == currentSymbol;
+                        return Padding(
+                          padding: const EdgeInsets.only(left: 7),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => onInspectPressed(sym),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? QuantTheme.cyan.withValues(alpha: 0.16)
+                                    : QuantTheme.background,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? QuantTheme.cyan
+                                      : QuantTheme.line,
+                                ),
+                              ),
+                              child: Text(
+                                sym,
+                                textDirection: TextDirection.ltr,
+                                style: QuantTheme.tabularNumberStyle(
+                                  color: isSelected
+                                      ? QuantTheme.cyan
+                                      : QuantTheme.textSecondary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
                     ),
-                  );
-                }).toList(),
-              ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -253,21 +364,32 @@ class InspectionTimeframeBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return InfoExplainBox(
       title: 'شريط الأطر الزمنية (Timeframes)',
-      benefit: 'يبدّل بين فريمات المضاربة السريعة بالثواني (1s-30s) وفريمات الاتجاه (1m-1d).',
-      howToUse: 'استخدم 1h و 4h لتحديد الاتجاه العام، و 15m أو 5m لاقتناص نقطة الدخول الدقيقة.',
-      accentColor: const Color.fromARGB(255, 243, 192, 91),
+      benefit:
+          'يبدّل بين فريمات المضاربة السريعة بالثواني (1s-30s) وفريمات الاتجاه (1m-1d).',
+      howToUse:
+          'استخدم 1h و 4h لتحديد الاتجاه العام، و 15m أو 5m لاقتناص نقطة الدخول الدقيقة.',
+      accentColor: QuantTheme.amber,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xFF161B26),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: QuantTheme.glassCardDecoration(
+          fillColor: QuantTheme.surfaceGlass,
+          radius: 12,
         ),
         child: Row(
           children: [
+            const Icon(
+              Icons.candlestick_chart_rounded,
+              size: 16,
+              color: QuantTheme.amber,
+            ),
+            const SizedBox(width: 7),
             const Text(
               'فريم الشارت:',
-              style: TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(
+                color: QuantTheme.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -281,27 +403,46 @@ class InspectionTimeframeBar extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 6),
                       child: InkWell(
                         onTap: () => onTimeframeChanged(tf),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
+                        borderRadius: BorderRadius.circular(8),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                            horizontal: 11,
+                            vertical: 6,
                           ),
                           decoration: BoxDecoration(
                             color: active
-                                ? const Color.fromARGB(255, 243, 192, 91)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(6),
+                                ? QuantTheme.amber
+                                : QuantTheme.background,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: active
+                                  ? QuantTheme.amber
+                                  : isSec
+                                      ? QuantTheme.amber.withValues(alpha: 0.28)
+                                      : QuantTheme.line,
+                            ),
+                            boxShadow: active
+                                ? [
+                                    BoxShadow(
+                                      color: QuantTheme.amber
+                                          .withValues(alpha: 0.25),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           child: Text(
                             tf,
-                            style: TextStyle(
+                            textDirection: TextDirection.ltr,
+                            style: QuantTheme.tabularNumberStyle(
                               color: active
-                                  ? Colors.black
-                                  : (isSec
-                                        ? Colors.amberAccent
-                                        : Colors.white70),
-                              fontWeight: FontWeight.bold,
+                                  ? QuantTheme.background
+                                  : isSec
+                                      ? QuantTheme.amber
+                                      : QuantTheme.textSecondary,
+                              fontWeight: FontWeight.w800,
                               fontSize: 12,
                             ),
                           ),

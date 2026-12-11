@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/coin_report.dart';
+import '../../quant_theme.dart';
 import '../info_explain_box.dart';
 import 'inspection_formatters.dart';
 
@@ -12,32 +13,37 @@ class InspectionHeaderSignalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = report;
-    Color sigColor = Colors.grey;
+    Color sigColor = QuantTheme.muted;
+    IconData sigIcon = Icons.hourglass_top_rounded;
     String sigLabel = 'انتظار (HOLD)';
     String sigBenefit = 'السوق في حالة ترقب ولم تتوفر شروط دخول مكتملة بعد.';
     String sigHowTo =
         'انتظر ارتفاع ثقة AI فوق العتبة مع دعم إجماع الفريمات MTF.';
 
     if (r.signal == 'BUY') {
-      sigColor = const Color(0xFF00E676);
+      sigColor = QuantTheme.emerald;
+      sigIcon = Icons.trending_up_rounded;
       sigLabel = 'إشارة شراء (BUY)';
       sigBenefit =
           'توافق نموذج الذكاء الاصطناعي مع الاتجاه الصاعد واجتياز فلتر القمم.';
       sigHowTo =
           'يمكن تنفيذ صفقة شراء مع الالتزام بسعر الدخول ووقف الخسارة SL.';
     } else if (r.signal.startsWith('SELL')) {
-      sigColor = const Color(0xFFFF5252);
+      sigColor = QuantTheme.crimson;
+      sigIcon = Icons.trending_down_rounded;
       sigLabel = 'إشارة خروج (${r.signal})';
       sigBenefit = 'انتهاء موجة الصعود أو تحقق الهدف/وقف الخسارة.';
       sigHowTo = 'أغلق الصفقة المفتوحة لحماية الأرباح أو تقليل الخسائر.';
     } else if (r.signal == 'FILTERED') {
-      sigColor = Colors.orangeAccent;
+      sigColor = QuantTheme.amber;
+      sigIcon = Icons.block_rounded;
       sigLabel = 'محظور عند القمة (FILTERED)';
       sigBenefit =
           'رصد النظام منطقة قمة سعرية أو مقاومة وحمى حسابك من الشراء المتأخر.';
       sigHowTo = 'تجنب الشراء الفوري وانتظر تراجع السعر إلى منطقة دعم أو قاع.';
     } else if (r.signal == 'BOTTOM') {
-      sigColor = const Color(0xFF00E5FF);
+      sigColor = QuantTheme.cyan;
+      sigIcon = Icons.south_east_rounded;
       sigLabel = 'منطقة قاع ارتدادي (BOTTOM)';
       sigBenefit =
           'السعر عند دعم سفلي أو تشبع بيعي/انحراف إيجابي يرجّح الارتداد.';
@@ -45,149 +51,235 @@ class InspectionHeaderSignalCard extends StatelessWidget {
           'راقب ظهور شمعة خضراء مؤكدة وارتفاع ثقة AI لبدء الشراء التدريجي.';
     }
 
+    final aiPassed = r.aiConfidence >= r.aiThreshold;
+    final aiAccent = aiPassed ? QuantTheme.emerald : QuantTheme.cyan;
+
     return InfoExplainBox(
       title: 'بطاقة القرار والمستويات السعرية (${r.symbol})',
-      benefit: 'تلخص القرار اللحظي للنظام مع مستويات الدخول ووقف الخسارة وجني الأرباح المحسوبة بـ ATR.',
-      howToUse: 'مرّر الماوس على أي رقم (دخول، SL، TP1، TP2، ثقة AI) لمعرفة دوره في إدارة الصفقة.',
+      benefit:
+          'تلخص القرار اللحظي للنظام مع مستويات الدخول ووقف الخسارة وجني الأرباح المحسوبة بـ ATR.',
+      howToUse:
+          'مرّر الماوس على أي رقم (دخول، SL، TP1، TP2، ثقة AI) لمعرفة دوره في إدارة الصفقة.',
       accentColor: sigColor,
       showHelpIcon: true,
       child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A1F2E),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: sigColor.withValues(alpha: 0.5)),
+        padding: const EdgeInsets.all(16),
+        decoration: QuantTheme.glassCardDecoration(
+          borderColor: sigColor.withValues(alpha: 0.48),
+          glow: r.signal == 'BUY' || r.signal == 'BOTTOM',
+          radius: 14,
         ),
-        child: Row(
+        child: Wrap(
+          spacing: 14,
+          runSpacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      r.symbol,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white10,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        r.timeframe,
-                        style: const TextStyle(
-                          color: Colors.amber,
-                          fontSize: 12,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          r.symbol,
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                            color: QuantTheme.textPrimary,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: QuantTheme.pillBadgeDecoration(
+                            QuantTheme.amber,
+                            radius: 6,
+                          ),
+                          child: Text(
+                            r.timeframe,
+                            textDirection: TextDirection.ltr,
+                            style: QuantTheme.tabularNumberStyle(
+                              color: QuantTheme.amber,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '\$${formatCryptoPrice(r.price)}',
+                      textDirection: TextDirection.ltr,
+                      style: QuantTheme.tabularNumberStyle(
+                        color: QuantTheme.textPrimary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '\$${formatCryptoPrice(r.price)}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                const SizedBox(width: 16),
+                InfoExplainBox(
+                  title: 'حالة الإشارة: $sigLabel',
+                  benefit: sigBenefit,
+                  howToUse: sigHowTo,
+                  accentColor: sigColor,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 9,
+                    ),
+                    decoration: QuantTheme.pillBadgeDecoration(
+                      sigColor,
+                      radius: 10,
+                      fillAlpha: 0.14,
+                      borderAlpha: 0.55,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(sigIcon, color: sigColor, size: 17),
+                        const SizedBox(width: 7),
+                        Text(
+                          sigLabel,
+                          style: TextStyle(
+                            color: sigColor,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(width: 24),
-            InfoExplainBox(
-              title: 'حالة الإشارة: $sigLabel',
-              benefit: sigBenefit,
-              howToUse: sigHowTo,
-              accentColor: sigColor,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: sigColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: sigColor),
-                ),
-                child: Text(
-                  sigLabel,
-                  style: TextStyle(
-                    color: sigColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                InfoExplainBox(
+                  title: 'سعر الدخول المقترح (Entry)',
+                  benefit:
+                      'السعر المثالي لفتح الصفقة الفورية بناءً على الإغلاق الحالي.',
+                  howToUse:
+                      'قارنه بالسعر اللحظي لتجنب الدخول بفارق سعري كبير.',
+                  accentColor: QuantTheme.cyan,
+                  child: _priceChip(
+                    'دخول',
+                    r.entryPrice,
+                    QuantTheme.cyan,
+                    Icons.login_rounded,
                   ),
                 ),
-              ),
-            ),
-            const Spacer(),
-            InfoExplainBox(
-              title: 'سعر الدخول المقترح (Entry)',
-              benefit:
-                  'السعر المثالي لفتح الصفقة الفورية بناءً على الإغلاق الحالي.',
-              howToUse: 'قارنه بالسعر اللحظي لتجنب الدخول بفارق سعري كبير.',
-              accentColor: Colors.blueAccent,
-              child: _priceChip('دخول', r.entryPrice, Colors.blueAccent),
-            ),
-            const SizedBox(width: 8),
-            InfoExplainBox(
-              title: 'وقف الخسارة الذكي (Stop Loss)',
-              benefit: 'يحمي رأس مالك من الهبوط المفاجئ ويُحسب ديناميكياً بمعامل التذبذب ATR.',
-              howToUse: 'يُستخدم لحساب حجم الصفقة تلقائياً، ويرفعه مراقب الصفقات إلى Break-Even عند الربح.',
-              accentColor: Colors.redAccent,
-              child: _priceChip('وقف خسارة SL', r.stopLoss, Colors.redAccent),
-            ),
-            const SizedBox(width: 8),
-            InfoExplainBox(
-              title: 'الهدف الأول (Take Profit 1)',
-              benefit: 'هدف جني الأرباح الأساسي بنسبة عائد إلى مخاطرة مدروسة.',
-              howToUse: 'عند بلوغ منتصف المسافة إليه يؤمّن النظام نقطة الدخول، وعند لمسه يبيع تلقائياً.',
-              accentColor: Colors.greenAccent,
-              child: _priceChip('هدف TP1', r.takeProfit1, Colors.greenAccent),
-            ),
-            const SizedBox(width: 8),
-            InfoExplainBox(
-              title: 'الهدف الثاني الممتد (Take Profit 2)',
-              benefit: 'هدف استثماري للموجات الصاعدة القوية المدعومة بإجماع الفريمات.',
-              howToUse: 'مناسب في حال تفعيل الوقف المتحرك Trailing Stop لملاحقة الصعود.',
-              accentColor: Colors.tealAccent,
-              child: _priceChip('هدف TP2', r.takeProfit2, Colors.tealAccent),
-            ),
-            const SizedBox(width: 14),
-            InfoExplainBox(
-              title: 'ثقة الذكاء الاصطناعي مقابل العتبة',
-              benefit: 'تقارن درجة ثقة النموذج الحالية بالحد الأدنى المطلوب لاعتماد الصفقة.',
-              howToUse: 'إشارات الشراء المعتمدة تكون فيها ثقة AI مساوية أو أعلى من العتبة.',
-              accentColor: Colors.greenAccent,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'ثقة AI: ${r.aiConfidence.toStringAsFixed(1)}%',
-                    style: TextStyle(
-                      color: r.aiConfidence >= r.aiThreshold
-                          ? Colors.greenAccent
-                          : Colors.white70,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                InfoExplainBox(
+                  title: 'وقف الخسارة الذكي (Stop Loss)',
+                  benefit:
+                      'يحمي رأس مالك من الهبوط المفاجئ ويُحسب ديناميكياً بمعامل التذبذب ATR.',
+                  howToUse:
+                      'يُستخدم لحساب حجم الصفقة تلقائياً، ويرفعه مراقب الصفقات إلى Break-Even عند الربح.',
+                  accentColor: QuantTheme.crimson,
+                  child: _priceChip(
+                    'وقف خسارة SL',
+                    r.stopLoss,
+                    QuantTheme.crimson,
+                    Icons.shield_outlined,
+                  ),
+                ),
+                InfoExplainBox(
+                  title: 'الهدف الأول (Take Profit 1)',
+                  benefit:
+                      'هدف جني الأرباح الأساسي بنسبة عائد إلى مخاطرة مدروسة.',
+                  howToUse:
+                      'عند بلوغ منتصف المسافة إليه يؤمّن النظام نقطة الدخول، وعند لمسه يبيع تلقائياً.',
+                  accentColor: QuantTheme.emerald,
+                  child: _priceChip(
+                    'هدف TP1',
+                    r.takeProfit1,
+                    QuantTheme.emerald,
+                    Icons.flag_rounded,
+                  ),
+                ),
+                InfoExplainBox(
+                  title: 'الهدف الثاني الممتد (Take Profit 2)',
+                  benefit:
+                      'هدف استثماري للموجات الصاعدة القوية المدعومة بإجماع الفريمات.',
+                  howToUse:
+                      'مناسب في حال تفعيل الوقف المتحرك Trailing Stop لملاحقة الصعود.',
+                  accentColor: QuantTheme.violet,
+                  child: _priceChip(
+                    'هدف TP2',
+                    r.takeProfit2,
+                    QuantTheme.violet,
+                    Icons.rocket_launch_rounded,
+                  ),
+                ),
+                InfoExplainBox(
+                  title: 'ثقة الذكاء الاصطناعي مقابل العتبة',
+                  benefit:
+                      'تقارن درجة ثقة النموذج الحالية بالحد الأدنى المطلوب لاعتماد الصفقة.',
+                  howToUse:
+                      'إشارات الشراء المعتمدة تكون فيها ثقة AI مساوية أو أعلى من العتبة.',
+                  accentColor: aiAccent,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: QuantTheme.background,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: aiAccent.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.psychology_rounded,
+                              size: 14,
+                              color: aiAccent,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'ثقة AI: ${r.aiConfidence.toStringAsFixed(1)}%',
+                              style: QuantTheme.tabularNumberStyle(
+                                color: aiAccent,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'العتبة: ${r.aiThreshold.toStringAsFixed(1)}%',
+                          style: QuantTheme.tabularNumberStyle(
+                            color: QuantTheme.muted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Text(
-                    'العتبة: ${r.aiThreshold.toStringAsFixed(0)}%',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -195,24 +287,46 @@ class InspectionHeaderSignalCard extends StatelessWidget {
     );
   }
 
-  Widget _priceChip(String label, double price, Color color) {
+  Widget _priceChip(
+    String label,
+    double price,
+    Color color,
+    IconData icon,
+  ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFF121622),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        color: QuantTheme.background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: TextStyle(color: color, fontSize: 11)),
-          const SizedBox(height: 2),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 12, color: color),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
           Text(
             formatCryptoPrice(price),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
+            textDirection: TextDirection.ltr,
+            style: QuantTheme.tabularNumberStyle(
+              color: QuantTheme.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
             ),
           ),
         ],
@@ -228,127 +342,158 @@ class InspectionMtfConsensusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color barColor = Colors.amber;
+    Color barColor = QuantTheme.amber;
     if (mtf.consensusPct >= 65) {
-      barColor = const Color(0xFF00E676);
+      barColor = QuantTheme.emerald;
     } else if (mtf.consensusPct <= 38) {
-      barColor = const Color(0xFFFF5252);
+      barColor = QuantTheme.crimson;
     }
 
     const orderedTfs = ['1m', '15m', '1h', '4h'];
 
     return InfoExplainBox(
       title: 'مؤشر إجماع الفريمات المتعددة (Multi-Timeframe Consensus)',
-      benefit: 'يحلل اتجاه وزخم العملة عبر 4 أطر زمنية معاً (1m, 15m, 1h, 4h) لتقليل الدخول عكس الاتجاه العام.',
-      howToUse: 'إذا كانت النسبة فوق 60% فالاتجاه العام داعم للشراء؛ وإذا كانت تحت 38% فالسوق هابط ويفضل التريث.',
+      benefit:
+          'يحلل اتجاه وزخم العملة عبر 4 أطر زمنية معاً (1m, 15m, 1h, 4h) لتقليل الدخول عكس الاتجاه العام.',
+      howToUse:
+          'إذا كانت النسبة فوق 60% فالاتجاه العام داعم للشراء؛ وإذا كانت تحت 38% فالسوق هابط ويفضل التريث.',
       accentColor: barColor,
       showHelpIcon: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: const Color(0xFF181D2B),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: barColor.withValues(alpha: 0.45)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: QuantTheme.glassCardDecoration(
+          borderColor: barColor.withValues(alpha: 0.42),
+          radius: 13,
         ),
-        child: Row(
+        child: Wrap(
+          spacing: 14,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Icon(Icons.layers, color: barColor, size: 20),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: barColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(Icons.layers_rounded, color: barColor, size: 19),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'إجماع الفريمات (MTF): ',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'إجماع الفريمات (MTF): ',
+                          style: TextStyle(
+                            color: QuantTheme.textSecondary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        Text(
+                          '${mtf.consensusPct.toStringAsFixed(1)}%',
+                          style: QuantTheme.tabularNumberStyle(
+                            color: barColor,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      '${mtf.consensusPct.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        color: barColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                      mtf.summaryAr,
+                      style: const TextStyle(
+                        color: QuantTheme.muted,
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
                 ),
-                Text(
-                  mtf.summaryAr,
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                const SizedBox(width: 14),
+                SizedBox(
+                  width: 115,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: (mtf.consensusPct / 100.0).clamp(0.0, 1.0),
+                      minHeight: 8,
+                      backgroundColor: QuantTheme.background,
+                      valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(width: 16),
-            SizedBox(
-              width: 120,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: (mtf.consensusPct / 100.0).clamp(0.0, 1.0),
-                  minHeight: 8,
-                  backgroundColor: Colors.white12,
-                  valueColor: AlwaysStoppedAnimation<Color>(barColor),
-                ),
-              ),
-            ),
-            const Spacer(),
             Wrap(
               spacing: 8,
+              runSpacing: 6,
               children: orderedTfs.map((tf) {
                 final item = mtf.frames[tf];
                 final bias = item?.bias ?? 'NEUTRAL';
                 final rsiVal = item?.rsi ?? 50.0;
 
-                Color tfColor = Colors.amber;
-                IconData icon = Icons.remove;
+                Color tfColor = QuantTheme.amber;
+                IconData icon = Icons.remove_rounded;
                 String biasText = 'محايد';
                 if (bias == 'BULLISH') {
-                  tfColor = const Color(0xFF00E676);
-                  icon = Icons.arrow_upward;
+                  tfColor = QuantTheme.emerald;
+                  icon = Icons.arrow_upward_rounded;
                   biasText = 'صاعد';
                 } else if (bias == 'BEARISH') {
-                  tfColor = const Color(0xFFFF5252);
-                  icon = Icons.arrow_downward;
+                  tfColor = QuantTheme.crimson;
+                  icon = Icons.arrow_downward_rounded;
                   biasText = 'هابط';
                 }
 
                 return InfoExplainBox(
                   title: 'حالة فريم $tf ($biasText)',
                   benefit: 'يعرض اتجاه السعر وقيمة RSI على الإطار الزمني $tf.',
-                  howToUse: 'توافق سهم الصعود الأخضر في 1h و 4h مع 15m يعطي أعلى موثوقية.',
+                  howToUse:
+                      'توافق سهم الصعود الأخضر في 1h و 4h مع 15m يعطي أعلى موثوقية.',
                   accentColor: tfColor,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 5,
+                      vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: tfColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: tfColor.withValues(alpha: 0.5)),
+                      color: tfColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: tfColor.withValues(alpha: 0.45),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           tf,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                          textDirection: TextDirection.ltr,
+                          style: QuantTheme.tabularNumberStyle(
+                            color: QuantTheme.textPrimary,
+                            fontWeight: FontWeight.w800,
                             fontSize: 12,
                           ),
                         ),
                         const SizedBox(width: 4),
                         Icon(icon, color: tfColor, size: 14),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 5),
                         Text(
                           'RSI ${rsiVal.toStringAsFixed(0)}',
-                          style: TextStyle(color: tfColor, fontSize: 11),
+                          textDirection: TextDirection.ltr,
+                          style: QuantTheme.tabularNumberStyle(
+                            color: tfColor,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ],
                     ),

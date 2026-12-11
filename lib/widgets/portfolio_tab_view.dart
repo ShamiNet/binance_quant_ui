@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'workspace_heading.dart';
-
 import '../models/portfolio_holding.dart';
 import '../models/trade_record.dart';
+import '../quant_theme.dart';
 import 'portfolio/portfolio_holdings_table.dart';
 import 'portfolio/portfolio_summary_row.dart';
 import 'portfolio/position_guard_panel.dart';
 import 'portfolio/trade_ledger_table.dart';
+import 'workspace_heading.dart';
 
 class PortfolioTabView extends StatefulWidget {
   final bool isLoadingPortfolio;
@@ -41,7 +41,23 @@ class _PortfolioTabViewState extends State<PortfolioTabView> {
   @override
   Widget build(BuildContext context) {
     if (widget.isLoadingPortfolio && widget.portfolio == null) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+          decoration: QuantTheme.glassCardDecoration(),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: QuantTheme.cyan),
+              SizedBox(height: 14),
+              Text(
+                'جاري تحميل أرصدة المحفظة وسجل الصفقات...',
+                style: TextStyle(color: QuantTheme.textSecondary, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     return SingleChildScrollView(

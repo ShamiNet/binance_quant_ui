@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../models/coin_report.dart';
+import '../../quant_theme.dart';
 
 class CandlestickAndHeatmapPainter extends CustomPainter {
   final List<CandlePoint> candles;
@@ -25,24 +26,24 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
 
   Color _advisoryColor(String action) {
     if (action == 'BUY_NOW' || action == 'BUY_ZONE_READY') {
-      return const Color(0xFF00E676);
+      return QuantTheme.emerald;
     }
     if (action.startsWith('WAIT_BUY')) {
-      return const Color(0xFF00E5FF);
+      return QuantTheme.cyan;
     }
     if (action == 'SELL_NOW' || action == 'WAIT_SELL_TARGET') {
-      return const Color(0xFFFF5252);
+      return QuantTheme.crimson;
     }
-    return const Color.fromARGB(255, 243, 192, 91);
+    return QuantTheme.amber;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (candles.isEmpty) return;
 
-    const double rightAxisWidth = 74.0;
+    const double rightAxisWidth = 76.0;
     const double timeAxisHeight = 20.0;
-    const double heatmapHeight = 24.0;
+    const double heatmapHeight = 26.0;
     const double sectionGap = 8.0;
 
     final double chartWidth = math.max(20.0, size.width - rightAxisWidth);
@@ -105,8 +106,8 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
 
     // 1. الشبكة الأفقية ومحور الأسعار الجانبي
     final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.06)
-      ..strokeWidth = 1.0;
+      ..color = QuantTheme.line.withValues(alpha: 0.55)
+      ..strokeWidth = 0.8;
 
     const int gridRows = 5;
     for (int i = 0; i <= gridRows; i++) {
@@ -118,10 +119,19 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         canvas,
         _formatAxisPrice(priceVal),
         Offset(chartWidth + 6, y - 6),
-        color: Colors.white54,
+        color: QuantTheme.muted,
         fontSize: 10,
       );
     }
+
+    // خط فاصل عمودي لمحور الأسعار
+    canvas.drawLine(
+      Offset(chartWidth, 0),
+      Offset(chartWidth, candleAreaHeight),
+      Paint()
+        ..color = QuantTheme.line
+        ..strokeWidth = 1.0,
+    );
 
     // 2. مستويات الدخول ووقف الخسارة والأهداف
     _drawHorizontalLevel(
@@ -131,7 +141,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       priceToY(entryPrice),
       entryPrice,
       'Entry',
-      Colors.blueAccent,
+      const Color(0xFF448AFF),
     );
     _drawHorizontalLevel(
       canvas,
@@ -140,7 +150,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       priceToY(stopLoss),
       stopLoss,
       'SL',
-      Colors.redAccent,
+      QuantTheme.crimson,
     );
     _drawHorizontalLevel(
       canvas,
@@ -149,7 +159,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       priceToY(takeProfit1),
       takeProfit1,
       'TP1',
-      Colors.greenAccent,
+      QuantTheme.emerald,
     );
     _drawHorizontalLevel(
       canvas,
@@ -158,12 +168,12 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       priceToY(takeProfit2),
       takeProfit2,
       'TP2',
-      Colors.tealAccent,
+      QuantTheme.cyan,
     );
 
     // 3. الشموع اليابانية ومنحنيات EMA 20 / EMA 50 والشارات
     final stepX = chartWidth / candles.length;
-    final bodyWidth = math.max(2.2, stepX * 0.62);
+    final bodyWidth = math.max(2.4, stepX * 0.62);
 
     final ema20Path = Path();
     final ema50Path = Path();
@@ -174,9 +184,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       final c = candles[i];
       final centerX = (i * stepX) + (stepX / 2.0);
       final isBull = c.close >= c.open;
-      final candleColor = isBull
-          ? const Color(0xFF00E676)
-          : const Color(0xFFFF5252);
+      final candleColor = isBull ? QuantTheme.emerald : QuantTheme.crimson;
 
       final highY = priceToY(c.high);
       final lowY = priceToY(c.low);
@@ -184,19 +192,22 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       final closeY = priceToY(c.close);
 
       final wickPaint = Paint()
-        ..color = candleColor
-        ..strokeWidth = 1.2;
+        ..color = candleColor.withValues(alpha: 0.9)
+        ..strokeWidth = 1.25;
       canvas.drawLine(Offset(centerX, highY), Offset(centerX, lowY), wickPaint);
 
       final topBody = math.min(openY, closeY);
-      final bodyHeight = math.max(1.5, (openY - closeY).abs());
-      final bodyRect = Rect.fromLTWH(
-        centerX - (bodyWidth / 2.0),
-        topBody,
-        bodyWidth,
-        bodyHeight,
+      final bodyHeight = math.max(1.6, (openY - closeY).abs());
+      final bodyRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          centerX - (bodyWidth / 2.0),
+          topBody,
+          bodyWidth,
+          bodyHeight,
+        ),
+        const Radius.circular(1.2),
       );
-      canvas.drawRect(bodyRect, Paint()..color = candleColor);
+      canvas.drawRRect(bodyRect, Paint()..color = candleColor);
 
       if (c.ema20 > 0) {
         final y20 = priceToY(c.ema20);
@@ -224,16 +235,16 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
           canvas,
           Offset(centerX, math.min(candleAreaHeight - 16, lowY + 12)),
           '▲ $pctLabel',
-          const Color(0xFF00C853),
-          Colors.black,
+          QuantTheme.emerald,
+          QuantTheme.background,
         );
       } else if (c.signal == 'BOTTOM') {
         _drawSignalBadge(
           canvas,
           Offset(centerX, math.min(candleAreaHeight - 16, lowY + 12)),
           '◆ قاع',
-          const Color(0xFF00E5FF),
-          Colors.black,
+          QuantTheme.cyan,
+          QuantTheme.background,
         );
       } else if (c.signal.startsWith('SELL')) {
         final label = c.signal == 'SELL_TP'
@@ -243,7 +254,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
           canvas,
           Offset(centerX, math.max(12, highY - 14)),
           label,
-          const Color(0xFFFF5252),
+          QuantTheme.crimson,
           Colors.white,
         );
       } else if (c.signal == 'FILTERED') {
@@ -251,8 +262,8 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
           canvas,
           Offset(centerX, math.max(12, highY - 14)),
           '✕ قمة',
-          Colors.orangeAccent,
-          Colors.black,
+          QuantTheme.amber,
+          QuantTheme.background,
         );
       }
     }
@@ -263,7 +274,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         Paint()
           ..color = const Color(0xFF29B6F6)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
+          ..strokeWidth = 1.6,
       );
     }
 
@@ -273,9 +284,36 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         Paint()
           ..color = const Color(0xFFFFA726)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
+          ..strokeWidth = 1.6,
       );
     }
+
+    // شارة السعر اللحظي على محور الأسعار الجانبي
+    final lastCloseY = priceToY(currentClose).clamp(8.0, candleAreaHeight - 8.0);
+    final lastIsBull = candles.last.close >= candles.last.open;
+    final livePriceColor = lastIsBull ? QuantTheme.emerald : QuantTheme.crimson;
+
+    canvas.drawLine(
+      Offset(0, lastCloseY),
+      Offset(chartWidth, lastCloseY),
+      Paint()
+        ..color = livePriceColor.withValues(alpha: 0.35)
+        ..strokeWidth = 1.0,
+    );
+
+    final livePillRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(chartWidth + 3, lastCloseY - 9, rightAxisWidth - 5, 18),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(livePillRect, Paint()..color = livePriceColor);
+    _drawText(
+      canvas,
+      _formatAxisPrice(currentClose),
+      Offset(chartWidth + 6, lastCloseY - 6),
+      color: liveIsDarkText(livePriceColor) ? QuantTheme.background : Colors.white,
+      fontSize: 9.5,
+      fontWeight: FontWeight.w800,
+    );
 
     // 4. رسم مستوى وشارة النصيحة الدلالية المستمرة (★) على الشارت
     if (advisory != null && advisory!.targetPrice > 0) {
@@ -284,7 +322,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       final advColor = _advisoryColor(advisory!.action);
 
       final advLinePaint = Paint()
-        ..color = advColor.withValues(alpha: 0.9)
+        ..color = advColor.withValues(alpha: 0.92)
         ..strokeWidth = 1.6;
       const double dashW = 7.0;
       const double dashS = 4.0;
@@ -301,8 +339,8 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       final lastCenterX = ((candles.length - 1) * stepX) + (stepX / 2.0);
       canvas.drawCircle(
         Offset(lastCenterX, advY),
-        6.5,
-        Paint()..color = advColor.withValues(alpha: 0.3),
+        7.0,
+        Paint()..color = advColor.withValues(alpha: 0.28),
       );
       canvas.drawCircle(
         Offset(lastCenterX, advY),
@@ -314,9 +352,9 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         text: TextSpan(
           text: advisory!.chartMarkerLabel,
           style: const TextStyle(
-            color: Colors.black,
+            color: QuantTheme.background,
             fontSize: 10.5,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
           ),
         ),
         textDirection: TextDirection.rtl,
@@ -347,40 +385,46 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
     }
 
     // 5. الخريطة الحرارية لثقة الذكاء الاصطناعي
-    final heatmapBgRect = Rect.fromLTWH(
-      0,
-      heatmapTop,
-      chartWidth,
-      heatmapHeight,
+    final heatmapBgRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, heatmapTop, chartWidth, heatmapHeight),
+      const Radius.circular(5),
     );
+    canvas.drawRRect(heatmapBgRect, Paint()..color = QuantTheme.surface);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(heatmapBgRect, const Radius.circular(4)),
-      Paint()..color = const Color(0xFF0D111A),
+      heatmapBgRect,
+      Paint()
+        ..color = QuantTheme.line
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
     );
 
     for (int i = 0; i < candles.length; i++) {
       final c = candles[i];
       final left = i * stepX;
-      final cellWidth = math.max(1.5, stepX - 0.8);
+      final cellWidth = math.max(1.5, stepX - 0.9);
       final prob = c.aiProb.clamp(0.0, 1.0);
       final heatColor = _aiConfidenceToHeatColor(prob, c.signal);
 
-      final barHeight = math.max(4.0, heatmapHeight * prob);
-      final cellRect = Rect.fromLTWH(
-        left + 0.4,
-        heatmapTop + (heatmapHeight - barHeight),
-        cellWidth,
-        barHeight,
+      final barHeight = math.max(4.0, (heatmapHeight - 3) * prob);
+      final cellRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          left + 0.45,
+          heatmapTop + (heatmapHeight - barHeight - 1.5),
+          cellWidth,
+          barHeight,
+        ),
+        const Radius.circular(1.5),
       );
-      canvas.drawRect(cellRect, Paint()..color = heatColor);
+      canvas.drawRRect(cellRect, Paint()..color = heatColor);
     }
 
     _drawText(
       canvas,
       'AI Heatmap',
-      Offset(chartWidth + 6, heatmapTop + 5),
-      color: Colors.cyanAccent,
+      Offset(chartWidth + 6, heatmapTop + 6),
+      color: QuantTheme.cyan,
       fontSize: 10,
+      fontWeight: FontWeight.w700,
     );
 
     // 6. محور التوقيت السفلي
@@ -391,7 +435,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         canvas,
         candles[i].time,
         Offset(math.max(0, centerX - 24), timeAxisTop),
-        color: Colors.white54,
+        color: QuantTheme.muted,
         fontSize: 10,
       );
     }
@@ -405,7 +449,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       final hy = priceToY(candles[idx].close).clamp(0.0, candleAreaHeight);
 
       final crossPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.35)
+        ..color = QuantTheme.cyan.withValues(alpha: 0.45)
         ..strokeWidth = 1.0;
 
       canvas.drawLine(
@@ -414,24 +458,31 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         crossPaint,
       );
       canvas.drawLine(Offset(0, hy), Offset(chartWidth, hy), crossPaint);
+      canvas.drawCircle(
+        Offset(hx, hy),
+        3.5,
+        Paint()..color = QuantTheme.cyan,
+      );
     }
   }
 
+  bool liveIsDarkText(Color c) => c == QuantTheme.emerald || c == QuantTheme.amber;
+
   Color _aiConfidenceToHeatColor(double prob, String signal) {
     if (signal == 'FILTERED') {
-      return Colors.deepOrangeAccent.withValues(alpha: 0.9);
+      return QuantTheme.amber.withValues(alpha: 0.9);
     }
     if (signal == 'BOTTOM') {
-      return const Color(0xFF00E5FF).withValues(alpha: 0.9);
+      return QuantTheme.cyan.withValues(alpha: 0.9);
     }
     if (prob >= 0.70) {
-      return const Color(0xFF00E676);
+      return QuantTheme.emerald;
     }
     if (prob >= 0.58) {
       return const Color(0xFF69F0AE).withValues(alpha: 0.85);
     }
     if (prob >= 0.48) {
-      return const Color(0xFFFFD54F).withValues(alpha: 0.8);
+      return QuantTheme.amber.withValues(alpha: 0.8);
     }
     if (prob >= 0.38) {
       return const Color(0xFF4FC3F7).withValues(alpha: 0.65);
@@ -451,8 +502,8 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
     if (price <= 0 || y < 0 || y > maxHeight) return;
 
     final paint = Paint()
-      ..color = color.withValues(alpha: 0.65)
-      ..strokeWidth = 1.0;
+      ..color = color.withValues(alpha: 0.7)
+      ..strokeWidth = 1.05;
 
     const double dashWidth = 5.0;
     const double dashSpace = 4.0;
@@ -472,6 +523,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       Offset(width + 6, y - 6),
       color: color,
       fontSize: 9.5,
+      fontWeight: FontWeight.w700,
     );
   }
 
@@ -488,7 +540,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         style: TextStyle(
           color: textColor,
           fontSize: 9.5,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w800,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -512,11 +564,17 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
     Offset offset, {
     required Color color,
     double fontSize = 10,
+    FontWeight fontWeight = FontWeight.normal,
   }) {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: fontSize),
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

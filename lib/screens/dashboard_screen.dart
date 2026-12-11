@@ -6,7 +6,11 @@ import '../models/coin_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
+import '../quant_theme.dart';
 import '../services/quant_api_service.dart';
+import '../widgets/api_access_button.dart';
+import '../widgets/auto_training_panel.dart';
+import '../widgets/backtest_tab_view.dart';
 import '../widgets/coin_inspection_tab_view.dart';
 import '../widgets/dashboard/dashboard_app_bar_widgets.dart';
 import '../widgets/dashboard/scanner_control_bar.dart';
@@ -14,9 +18,6 @@ import '../widgets/info_explain_box.dart';
 import '../widgets/order_dialogs.dart';
 import '../widgets/portfolio_tab_view.dart';
 import '../widgets/signals_tab_view.dart';
-import '../widgets/backtest_tab_view.dart';
-import '../widgets/api_access_button.dart';
-import '../widgets/auto_training_panel.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -216,7 +217,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _trainCurrentTimeframeModel() async {
     if (_selectedTimeframe.endsWith('s')) {
       setState(() {
-        _statusMessage = 'اختر فريم 1m أو 15m أو 1h أولاً لتدريب نموذج الذكاء الاصطناعي عليه.';
+        _statusMessage =
+            'اختر فريم 1m أو 15m أو 1h أولاً لتدريب نموذج الذكاء الاصطناعي عليه.';
       });
       return;
     }
@@ -323,40 +325,103 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompactScreen = screenWidth <= 1080;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
         length: 6,
         child: Scaffold(
-          backgroundColor: const Color.fromARGB(255, 10, 18, 30),
+          backgroundColor: QuantTheme.background,
           appBar: AppBar(
-            backgroundColor: const Color.fromARGB(255, 19, 32, 49),
+            backgroundColor: QuantTheme.surface,
             elevation: 0,
-            title: const Row(
+            toolbarHeight: 72,
+            titleSpacing: 18,
+            title: Row(
               children: [
-                Icon(
-                  Icons.auto_graph,
-                  color: Color.fromARGB(255, 243, 192, 91),
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [
+                        QuantTheme.amber.withValues(alpha: 0.28),
+                        QuantTheme.cyan.withValues(alpha: 0.14),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: QuantTheme.amber.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.auto_graph_rounded,
+                    color: QuantTheme.amber,
+                    size: 21,
+                  ),
                 ),
-                SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Flexible(
-                  child: Text(
-                    'ارتقاء | منصة التحليل الكمي',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          'ارتقاء | منصة التحليل الكمي',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: QuantTheme.textPrimary,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
+                      ),
+                      if (!isCompactScreen) ...[
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: QuantTheme.pillBadgeDecoration(
+                            QuantTheme.cyan,
+                            radius: 6,
+                          ),
+                          child: const Text(
+                            'QUANT AI',
+                            style: TextStyle(
+                              color: QuantTheme.cyan,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
             ),
             actions: [
-              ApiAccessButton(onSaved: _refreshDashboard),
-              ExplainModeSwitch(
-                compact: MediaQuery.of(context).size.width <= 1050,
+              Container(
+                decoration: BoxDecoration(
+                  color: QuantTheme.raised,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: QuantTheme.line),
+                ),
+                child: ApiAccessButton(onSaved: _refreshDashboard),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
+              ExplainModeSwitch(compact: isCompactScreen),
+              const SizedBox(width: 8),
               ServerStatusBadge(isServerOnline: _isServerOnline),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               TestnetBalanceBadge(
                 isLoadingBalance: _isLoadingBalance,
                 testnetBalance: _testnetBalance,
@@ -364,35 +429,127 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 8),
               InfoExplainBox(
                 title: 'زر تحديث البيانات الشامل',
-                benefit: 'يعيد فحص الاتصال بالخادم ويحدّث رصيد محفظة Testnet وسجل الإشارات المحفوظة.',
-                howToUse: 'اضغط عليه إذا أعدت تشغيل الخادم الخلفي أو أردت مزامنة رصيدك فوراً.',
-                accentColor: Colors.white70,
-                child: IconButton(
-                  tooltip: 'تحديث الاتصال والمحفظة',
-                  onPressed: _refreshDashboard,
-                  icon: const Icon(Icons.refresh, color: Colors.white70),
+                benefit:
+                    'يعيد فحص الاتصال بالخادم ويحدّث رصيد محفظة Testnet وسجل الإشارات المحفوظة.',
+                howToUse:
+                    'اضغط عليه إذا أعدت تشغيل الخادم الخلفي أو أردت مزامنة رصيدك فوراً.',
+                accentColor: QuantTheme.cyan,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: QuantTheme.raised,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: QuantTheme.line),
+                  ),
+                  child: IconButton(
+                    tooltip: 'تحديث الاتصال والمحفظة',
+                    onPressed: _refreshDashboard,
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      size: 20,
+                      color: QuantTheme.textSecondary,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 16),
             ],
-            bottom: const TabBar(
-              padding: EdgeInsets.fromLTRB(18, 4, 18, 12),
-              labelColor: Color.fromARGB(255, 67, 211, 218),
-              unselectedLabelColor: Colors.white60,
-              tabs: [
-                Tab(icon: Icon(Icons.radar), text: 'الماسح المباشر'),
-                Tab(
-                  icon: Icon(Icons.account_balance_wallet_outlined),
-                  text: 'المحفظة',
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(56),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: QuantTheme.line, width: 1),
+                  ),
                 ),
-                Tab(icon: Icon(Icons.history), text: 'سجل الإشارات'),
-                Tab(
-                  icon: Icon(Icons.fact_check_outlined),
-                  text: 'تحليل العملة',
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: QuantTheme.background,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: QuantTheme.line),
+                  ),
+                  child: TabBar(
+                    isScrollable: isCompactScreen,
+                    tabAlignment:
+                        isCompactScreen ? TabAlignment.start : TabAlignment.fill,
+                    dividerColor: Colors.transparent,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    tabs: const [
+                      Tab(
+                        height: 36,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.radar_rounded, size: 17),
+                            SizedBox(width: 7),
+                            Text('الماسح المباشر'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        height: 36,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.account_balance_wallet_outlined,
+                              size: 17,
+                            ),
+                            SizedBox(width: 7),
+                            Text('المحفظة'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        height: 36,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.history_rounded, size: 17),
+                            SizedBox(width: 7),
+                            Text('سجل الإشارات'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        height: 36,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.candlestick_chart_outlined, size: 17),
+                            SizedBox(width: 7),
+                            Text('تحليل العملة'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        height: 36,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.query_stats_rounded, size: 17),
+                            SizedBox(width: 7),
+                            Text('الاختبار الرجعي'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        height: 36,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.model_training_rounded, size: 17),
+                            SizedBox(width: 7),
+                            Text('حالة التدريب'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Tab(icon: Icon(Icons.query_stats), text: 'الاختبار الرجعي'),
-                Tab(icon: Icon(Icons.model_training), text: 'حالة التدريب'),
-              ],
+              ),
             ),
           ),
           body: Column(
@@ -435,7 +592,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Expanded(
                           child: SignalsTabView(
                             signals: _liveSignals,
-                            emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
+                            emptyText:
+                                'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
                             onBuyPressed: (sig) => showBuyConfirmationDialog(
                               context: context,
                               api: _api,

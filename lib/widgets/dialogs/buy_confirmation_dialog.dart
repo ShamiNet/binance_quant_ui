@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../models/spot_signal.dart';
+import '../../quant_theme.dart';
 import '../../services/quant_api_service.dart';
 import '../info_explain_box.dart';
+import '../inspection/inspection_formatters.dart';
 
 Future<void> showBuyConfirmationDialog({
   required BuildContext context,
@@ -76,25 +78,43 @@ Future<void> showBuyConfirmationDialog({
           return Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              backgroundColor: const Color(0xFF161D2C),
+              backgroundColor: QuantTheme.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: Color(0xFF2B3750)),
+                side: const BorderSide(color: QuantTheme.line),
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.shield_outlined, color: Color(0xFF00E676)),
-                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: QuantTheme.emerald.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: QuantTheme.emerald.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.shield_outlined,
+                      color: QuantTheme.emerald,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'تنفيذ شراء فوري وإدارة المخاطر (${signal.symbol})',
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
+                      style: const TextStyle(
+                        color: QuantTheme.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: 490,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -102,39 +122,41 @@ Future<void> showBuyConfirmationDialog({
                     children: [
                       InfoExplainBox(
                         title: 'ملخص مستويات الصفقة (${signal.symbol})',
-                        benefit: 'يعرض سعر الدخول المرجعي، حد وقف الخسارة لحماية رأس المال، والهدف الأول لجني الأرباح.',
-                        howToUse: 'تأكد من أن المسافة إلى الهدف TP1 أكبر من المسافة إلى وقف الخسارة SL قبل الشراء.',
-                        accentColor: Colors.blueAccent,
+                        benefit:
+                            'يعرض سعر الدخول المرجعي، حد وقف الخسارة لحماية رأس المال، والهدف الأول لجني الأرباح.',
+                        howToUse:
+                            'تأكد من أن المسافة إلى الهدف TP1 أكبر من المسافة إلى وقف الخسارة SL قبل الشراء.',
+                        accentColor: QuantTheme.cyan,
                         showHelpIcon: true,
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF101522),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white10),
+                            color: QuantTheme.background,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: QuantTheme.line),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               _miniTarget(
                                 'الدخول',
-                                entry.toStringAsFixed(4),
-                                Colors.blueAccent,
+                                formatCryptoPrice(entry),
+                                QuantTheme.cyan,
                               ),
                               _miniTarget(
                                 'وقف SL',
-                                sl.toStringAsFixed(4),
-                                Colors.redAccent,
+                                formatCryptoPrice(sl),
+                                QuantTheme.crimson,
                               ),
                               _miniTarget(
                                 'هدف TP1',
-                                tp1.toStringAsFixed(4),
-                                Colors.greenAccent,
+                                formatCryptoPrice(tp1),
+                                QuantTheme.emerald,
                               ),
                               _miniTarget(
                                 'ثقة AI',
                                 '${aiConf.toStringAsFixed(1)}%',
-                                Colors.amberAccent,
+                                QuantTheme.amber,
                               ),
                             ],
                           ),
@@ -143,17 +165,19 @@ Future<void> showBuyConfirmationDialog({
                       const SizedBox(height: 12),
                       InfoExplainBox(
                         title: 'حاسبة حجم المركز الذكية (Position Sizing)',
-                        benefit: 'تحسب لك المبلغ المناسب للشراء بحيث إذا ضرب السعر وقف الخسارة لا تخسر إلا النسبة المحددة فقط من محفظتك.',
-                        howToUse: 'للمبتدئين: اختر نسبة مخاطرة بين 1.0% و 1.5% لحماية حسابك من التقلبات الحادة.',
-                        accentColor: Colors.cyanAccent,
+                        benefit:
+                            'تحسب لك المبلغ المناسب للشراء بحيث إذا ضرب السعر وقف الخسارة لا تخسر إلا النسبة المحددة فقط من محفظتك.',
+                        howToUse:
+                            'للمبتدئين: اختر نسبة مخاطرة بين 1.0% و 1.5% لحماية حسابك من التقلبات الحادة.',
+                        accentColor: QuantTheme.cyan,
                         showHelpIcon: true,
                         child: Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(13),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1C2538),
-                            borderRadius: BorderRadius.circular(10),
+                            color: QuantTheme.surfaceGlass,
+                            borderRadius: BorderRadius.circular(11),
                             border: Border.all(
-                              color: Colors.cyanAccent.withValues(alpha: 0.3),
+                              color: QuantTheme.cyan.withValues(alpha: 0.35),
                             ),
                           ),
                           child: Column(
@@ -162,72 +186,96 @@ Future<void> showBuyConfirmationDialog({
                               Row(
                                 children: [
                                   const Icon(
-                                    Icons.calculate,
-                                    color: Colors.cyanAccent,
+                                    Icons.calculate_rounded,
+                                    color: QuantTheme.cyan,
                                     size: 18,
                                   ),
-                                  const SizedBox(width: 6),
-                                  const Text(
-                                    'حاسبة حجم المركز الذكية (Position Sizing)',
-                                    style: TextStyle(
-                                      color: Colors.cyanAccent,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
+                                  const SizedBox(width: 7),
+                                  const Expanded(
+                                    child: Text(
+                                      'حاسبة حجم المركز الذكية (Position Sizing)',
+                                      style: TextStyle(
+                                        color: QuantTheme.cyan,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12.5,
+                                      ),
                                     ),
                                   ),
-                                  const Spacer(),
                                   if (isCalculatingSize)
                                     const SizedBox(
                                       width: 14,
                                       height: 14,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
+                                        color: QuantTheme.cyan,
                                       ),
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              if (availableUsdt != null)
+                              if (availableUsdt != null) ...[
+                                const SizedBox(height: 8),
                                 Text(
-                                  'الرصيد المتاح: ${availableUsdt!.toStringAsFixed(2)} USDT | أقصى خسارة محتملة عند SL: ~\$${(actualRiskUsdt ?? 0).toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
+                                  'الرصيد المتاح: ${availableUsdt!.toStringAsFixed(2)} USDT  |  أقصى خسارة محتملة عند SL: ~\$${(actualRiskUsdt ?? 0).toStringAsFixed(2)}',
+                                  style: QuantTheme.tabularNumberStyle(
+                                    color: QuantTheme.textSecondary,
+                                    fontSize: 11.5,
                                   ),
                                 ),
-                              const SizedBox(height: 8),
-                              Row(
+                              ],
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   const Text(
                                     'نسبة المخاطرة:',
                                     style: TextStyle(
-                                      color: Colors.white60,
+                                      color: QuantTheme.muted,
                                       fontSize: 12,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
                                   ...[1.0, 1.5, 2.0, 3.0].map((r) {
                                     final selected =
                                         (selectedRiskPct - r).abs() < 0.01;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(left: 6),
-                                      child: ChoiceChip(
-                                        label: Text('${r.toStringAsFixed(1)}%'),
-                                        selected: selected,
-                                        onSelected: (_) {
-                                          selectedRiskPct = r;
-                                          fetchSizing(setState);
-                                        },
-                                        selectedColor: Colors.cyanAccent,
-                                        backgroundColor: const Color(
-                                          0xFF101522,
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () {
+                                        selectedRiskPct = r;
+                                        fetchSizing(setState);
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 150,
                                         ),
-                                        labelStyle: TextStyle(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: selected
-                                              ? Colors.black
-                                              : Colors.white70,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 11,
+                                              ? QuantTheme.cyan
+                                              : QuantTheme.background,
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          border: Border.all(
+                                            color: selected
+                                                ? QuantTheme.cyan
+                                                : QuantTheme.line,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${r.toStringAsFixed(1)}%',
+                                          textDirection: TextDirection.ltr,
+                                          style: QuantTheme.tabularNumberStyle(
+                                            color: selected
+                                                ? QuantTheme.background
+                                                : QuantTheme.textSecondary,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 11.5,
+                                          ),
                                         ),
                                       ),
                                     );
@@ -241,65 +289,73 @@ Future<void> showBuyConfirmationDialog({
                       const SizedBox(height: 12),
                       InfoExplainBox(
                         title: 'مبلغ الشراء الفعلي (USDT)',
-                        benefit: 'المبلغ الإجمالي بالدولار الرقمي الذي سيتم شراء العملة به الآن.',
-                        howToUse: 'يُملأ تلقائياً من الحاسبة أعلاه، ويمكنك تعديله يدوياً بما لا يتجاوز رصيدك المتاح.',
-                        accentColor: const Color.fromARGB(255, 243, 192, 91),
+                        benefit:
+                            'المبلغ الإجمالي بالدولار الرقمي الذي سيتم شراء العملة به الآن.',
+                        howToUse:
+                            'يُملأ تلقائياً من الحاسبة أعلاه، ويمكنك تعديله يدوياً بما لا يتجاوز رصيدك المتاح.',
+                        accentColor: QuantTheme.amber,
                         child: TextField(
                           controller: amountController,
+                          textDirection: TextDirection.ltr,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                          style: QuantTheme.tabularNumberStyle(
+                            color: QuantTheme.textPrimary,
+                            fontWeight: FontWeight.w800,
                             fontSize: 16,
                           ),
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             labelText: 'مبلغ الشراء الفعلي (USDT)',
-                            labelStyle: const TextStyle(color: Colors.white70),
-                            filled: true,
-                            fillColor: const Color(0xFF101522),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
+                            prefixIcon: Icon(
+                              Icons.attach_money_rounded,
+                              size: 19,
                             ),
                             suffixText: 'USDT',
-                            suffixStyle: const TextStyle(
-                              color: Color.fromARGB(255, 243, 192, 91),
+                            suffixStyle: TextStyle(
+                              color: QuantTheme.amber,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF101522),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white10),
+                          color: QuantTheme.background,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: QuantTheme.line),
                         ),
                         child: Column(
                           children: [
                             InfoExplainBox(
                               title: 'تأمين نقطة الدخول (Break-Even)',
-                              benefit: 'عندما يرتفع السعر ويحقق نصف المسافة نحو الهدف TP1، يرفع النظام وقف الخسارة تلقائياً إلى سعر شرائك.',
-                              howToUse: 'يُوصى بإبقائه مفعلاً حتى لا تتحول الصفقة الرابحة إلى خسارة إذا تراجع السوق فجأة.',
-                              accentColor: const Color(0xFF00E676),
+                              benefit:
+                                  'عندما يرتفع السعر ويحقق نصف المسافة نحو الهدف TP1، يرفع النظام وقف الخسارة تلقائياً إلى سعر شرائك.',
+                              howToUse:
+                                  'يُوصى بإبقائه مفعلاً حتى لا تتحول الصفقة الرابحة إلى خسارة إذا تراجع السوق فجأة.',
+                              accentColor: QuantTheme.emerald,
                               child: CheckboxListTile(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                activeColor: const Color(0xFF00E676),
-                                checkColor: Colors.black,
+                                activeColor: QuantTheme.emerald,
+                                checkColor: QuantTheme.background,
                                 title: const Text(
                                   'تفعيل تأمين نقطة الدخول تلقائياً (Break-Even)',
                                   style: TextStyle(
-                                    color: Colors.white,
+                                    color: QuantTheme.textPrimary,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 12,
                                   ),
                                 ),
                                 subtitle: const Text(
                                   'ينقل SL إلى سعر الدخول عند بلوغ 50% من الهدف TP1',
                                   style: TextStyle(
-                                    color: Colors.white54,
+                                    color: QuantTheme.muted,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -308,28 +364,31 @@ Future<void> showBuyConfirmationDialog({
                                     setState(() => enableBreakEven = v ?? true),
                               ),
                             ),
+                            const Divider(height: 8),
                             InfoExplainBox(
                               title: 'الوقف المتحرك الذكي (Trailing Stop)',
                               benefit:
                                   'يرفع مستوى الحماية تدريجياً خلف السعر كلما واصل الصعود، ويبيع تلقائياً إذا هبط السعر بنسبة ${trailingPct.toStringAsFixed(1)}% من أعلى قمة وصلها.',
-                              howToUse: 'يساعدك على اقتناص أكبر قدر ممكن من الموجة الصاعدة دون الحاجة لمراقبة الشاشة.',
-                              accentColor: Colors.purpleAccent,
+                              howToUse:
+                                  'يساعدك على اقتناص أكبر قدر ممكن من الموجة الصاعدة دون الحاجة لمراقبة الشاشة.',
+                              accentColor: QuantTheme.violet,
                               child: CheckboxListTile(
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                activeColor: const Color(0xFF00E676),
-                                checkColor: Colors.black,
+                                activeColor: QuantTheme.emerald,
+                                checkColor: QuantTheme.background,
                                 title: Text(
                                   'تفعيل الوقف المتحرك (Trailing Stop ${trailingPct.toStringAsFixed(1)}%)',
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: QuantTheme.textPrimary,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 12,
                                   ),
                                 ),
                                 subtitle: const Text(
                                   'يلاحق القمم الصاعدة ويغلق الصفقة آلياً لحماية الأرباح',
                                   style: TextStyle(
-                                    color: Colors.white54,
+                                    color: QuantTheme.muted,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -344,11 +403,25 @@ Future<void> showBuyConfirmationDialog({
                       ),
                       if (errorMsg != null) ...[
                         const SizedBox(height: 10),
-                        Text(
-                          errorMsg!,
-                          style: const TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 12,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: QuantTheme.crimson.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: QuantTheme.crimson.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Text(
+                            errorMsg!,
+                            style: const TextStyle(
+                              color: QuantTheme.crimson,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -363,17 +436,17 @@ Future<void> showBuyConfirmationDialog({
                       : () => Navigator.of(ctx).pop(),
                   child: const Text(
                     'إلغاء',
-                    style: TextStyle(color: Colors.white60),
+                    style: TextStyle(color: QuantTheme.muted),
                   ),
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00C853),
-                    foregroundColor: Colors.black,
-                    textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                    backgroundColor: QuantTheme.emerald,
+                    foregroundColor: QuantTheme.background,
+                    textStyle: const TextStyle(fontWeight: FontWeight.w800),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
-                      vertical: 12,
+                      vertical: 13,
                     ),
                   ),
                   onPressed: isSubmitting
@@ -439,9 +512,25 @@ Future<void> showBuyConfirmationDialog({
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  backgroundColor: Colors.green.shade800,
-                                  content: Text(
-                                    'تم تنفيذ شراء ${signal.symbol} بمبلغ ${amount.toStringAsFixed(2)} USDT وتفعيل الحماية الآلية.',
+                                  backgroundColor: QuantTheme.raised,
+                                  content: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.check_circle_rounded,
+                                        color: QuantTheme.emerald,
+                                        size: 19,
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Expanded(
+                                        child: Text(
+                                          'تم تنفيذ شراء ${signal.symbol} بمبلغ ${amount.toStringAsFixed(2)} USDT وتفعيل الحماية الآلية.',
+                                          style: const TextStyle(
+                                            color: QuantTheme.textPrimary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               );
@@ -462,10 +551,10 @@ Future<void> showBuyConfirmationDialog({
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.black,
+                            color: QuantTheme.background,
                           ),
                         )
-                      : const Icon(Icons.check_circle_outline),
+                      : const Icon(Icons.check_circle_outline_rounded, size: 18),
                   label: Text(
                     isSubmitting ? 'جاري التنفيذ...' : 'تأكيد الشراء الفوري',
                   ),
@@ -477,19 +566,29 @@ Future<void> showBuyConfirmationDialog({
       );
     },
   );
+  amountController.dispose();
 }
 
 Widget _miniTarget(String label, String val, Color color) {
   return Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
-      Text(label, style: TextStyle(color: color, fontSize: 11)),
-      const SizedBox(height: 3),
+      Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      const SizedBox(height: 4),
       Text(
         val,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
+        textDirection: TextDirection.ltr,
+        style: QuantTheme.tabularNumberStyle(
+          color: QuantTheme.textPrimary,
+          fontWeight: FontWeight.w800,
+          fontSize: 12.5,
         ),
       ),
     ],
