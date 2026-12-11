@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'workspace_heading.dart';
+
 import '../models/backtest_result.dart';
 import '../services/quant_api_service.dart';
 import 'backtest/backtest_metrics_grid.dart';
@@ -71,10 +73,15 @@ class _BacktestTabViewState extends State<BacktestTabView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const WorkspaceHeading(
+            title: 'اختبار الاستراتيجية',
+            subtitle: 'قارن النتائج التاريخية وتحقق من ثبات الأداء عبر الزمن.',
+            icon: Icons.query_stats,
+          ),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF151C28),
+              color: const Color.fromARGB(255, 19, 32, 49),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: Colors.white12),
             ),
@@ -156,7 +163,7 @@ class _BacktestTabViewState extends State<BacktestTabView> {
                   children: [
                     Switch(
                       value: _useAi,
-                      activeThumbColor: const Color(0xFFF0B90B),
+                      activeThumbColor: const Color.fromARGB(255, 243, 192, 91),
                       onChanged: (v) => setState(() => _useAi = v),
                     ),
                     const Text(
@@ -168,7 +175,7 @@ class _BacktestTabViewState extends State<BacktestTabView> {
                 ElevatedButton.icon(
                   onPressed: _loading ? null : _runTest,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF0B90B),
+                    backgroundColor: const Color.fromARGB(255, 243, 192, 91),
                     foregroundColor: Colors.black,
                   ),
                   icon: _loading

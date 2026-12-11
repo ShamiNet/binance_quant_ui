@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'workspace_heading.dart';
+
 import '../models/portfolio_holding.dart';
 import '../models/trade_record.dart';
 import 'portfolio/portfolio_holdings_table.dart';
@@ -47,6 +49,12 @@ class _PortfolioTabViewState extends State<PortfolioTabView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const WorkspaceHeading(
+            title: 'المحفظة وإدارة المراكز',
+            subtitle:
+                'رصيد التجربة، الأصول المفتوحة وسجل التنفيذ في مكان واحد.',
+            icon: Icons.account_balance_wallet_outlined,
+          ),
           PositionGuardPanel(key: _guardKey),
           const SizedBox(height: 16),
           PortfolioSummaryRow(

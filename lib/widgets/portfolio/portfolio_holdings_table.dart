@@ -70,7 +70,7 @@ class _PortfolioHoldingsTableState extends State<PortfolioHoldingsTable> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF151C2B),
+          color: const Color.fromARGB(255, 19, 32, 49),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.white10),
         ),
@@ -88,7 +88,7 @@ class _PortfolioHoldingsTableState extends State<PortfolioHoldingsTable> {
                   children: [
                     const Icon(
                       Icons.account_balance_wallet,
-                      color: Color(0xFFF0B90B),
+                      color: Color.fromARGB(255, 243, 192, 91),
                       size: 20,
                     ),
                     const SizedBox(width: 8),
@@ -220,14 +220,14 @@ class _PortfolioHoldingsTableState extends State<PortfolioHoldingsTable> {
                                         vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF0B90B)
+                                        color: const Color.fromARGB(255, 243, 192, 91)
                                             .withValues(alpha: 0.14),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         h.asset,
                                         style: const TextStyle(
-                                          color: Color(0xFFF0B90B),
+                                          color: Color.fromARGB(255, 243, 192, 91),
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
                                         ),

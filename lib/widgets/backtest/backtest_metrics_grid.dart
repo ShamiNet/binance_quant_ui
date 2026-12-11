@@ -23,7 +23,7 @@ class BacktestMetricsGrid extends StatelessWidget {
               '${isPositive ? "+" : ""}${result.netProfitUsdt.toStringAsFixed(2)} \$ (${result.netProfitPct.toStringAsFixed(2)}%)',
               pnlColor,
             ),
-            _metricCard('معامل شارب (Sharpe)', result.sharpeRatio.toStringAsFixed(2), const Color(0xFFF0B90B)),
+            _metricCard('معامل شارب (Sharpe)', result.sharpeRatio.toStringAsFixed(2), const Color.fromARGB(255, 243, 192, 91)),
             _metricCard('أقصى تراجع (Max DD)', '${result.maxDrawdownPct.toStringAsFixed(2)}%', const Color(0xFFF6465D)),
             _metricCard('نسبة النجاح (Win Rate)', '${result.winRatePct.toStringAsFixed(1)}% (${result.totalTrades} صفقة)', Colors.cyanAccent),
             _metricCard('معامل الربح (Profit Factor)', result.profitFactor.toStringAsFixed(2), Colors.white),
@@ -33,7 +33,7 @@ class BacktestMetricsGrid extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFF151C28),
+            color: const Color.fromARGB(255, 19, 32, 49),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.white12),
           ),
@@ -51,7 +51,7 @@ class BacktestMetricsGrid extends StatelessWidget {
                     children: [
                       Text(s.symbol, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                       Text('الصفقات: ${s.totalTrades} | النجاح: ${s.winRatePct.toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                      Text('Sharpe: ${s.sharpeRatio.toStringAsFixed(2)}', style: const TextStyle(color: Color(0xFFF0B90B), fontSize: 12)),
+                      Text('Sharpe: ${s.sharpeRatio.toStringAsFixed(2)}', style: const TextStyle(color: Color.fromARGB(255, 243, 192, 91), fontSize: 12)),
                       Text('${s.netProfitUsdt >= 0 ? "+" : ""}${s.netProfitUsdt.toStringAsFixed(2)} \$', style: TextStyle(color: c, fontWeight: FontWeight.bold)),
                     ],
                   ),
@@ -69,7 +69,7 @@ class BacktestMetricsGrid extends StatelessWidget {
       width: 215,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF151C28),
+        color: const Color.fromARGB(255, 19, 32, 49),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),

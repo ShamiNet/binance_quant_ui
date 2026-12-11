@@ -13,7 +13,7 @@ class BacktestTradesTable extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF151C28),
+        color: const Color.fromARGB(255, 19, 32, 49),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white12),
       ),
@@ -38,7 +38,7 @@ class BacktestTradesTable extends StatelessWidget {
               dataRowMinHeight: 34,
               dataRowMaxHeight: 40,
               columnSpacing: 22,
-              headingTextStyle: const TextStyle(color: Color(0xFFF0B90B), fontWeight: FontWeight.bold, fontSize: 12),
+              headingTextStyle: const TextStyle(color: Color.fromARGB(255, 243, 192, 91), fontWeight: FontWeight.bold, fontSize: 12),
               dataTextStyle: const TextStyle(color: Colors.white70, fontSize: 12),
               columns: const [
                 DataColumn(label: Text('العملة')),

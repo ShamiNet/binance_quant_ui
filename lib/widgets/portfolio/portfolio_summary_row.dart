@@ -59,7 +59,7 @@ class PortfolioSummaryRow extends StatelessWidget {
             title: 'إجمالي قيمة المحفظة',
             benefit: 'مجموع الكاش المتاح (USDT) مضافاً إليه قيمة جميع العملات المملوكة.',
             howToUse: 'يعطيك الصورة الكاملة لصافي قيمة حسابك التجريبي.',
-            accentColor: const Color(0xFFF0B90B),
+            accentColor: const Color.fromARGB(255, 243, 192, 91),
             showHelpIcon: true,
             child: _summaryCard(
               title: 'إجمالي المحفظة',
@@ -67,7 +67,7 @@ class PortfolioSummaryRow extends StatelessWidget {
                   ? '\$${summary!.totalPortfolioUsdt.toStringAsFixed(2)}'
                   : '--',
               icon: Icons.account_balance_wallet_outlined,
-              color: const Color(0xFFF0B90B),
+              color: const Color.fromARGB(255, 243, 192, 91),
             ),
           ),
         ),
@@ -83,7 +83,7 @@ class PortfolioSummaryRow extends StatelessWidget {
               height: 86,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF151C2B),
+                color: const Color.fromARGB(255, 19, 32, 49),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: Colors.white10),
               ),
@@ -142,7 +142,7 @@ class PortfolioSummaryRow extends StatelessWidget {
       height: 86,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF151C2B),
+        color: const Color.fromARGB(255, 19, 32, 49),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),

@@ -42,15 +42,15 @@ class ScannerControlBar extends StatelessWidget {
       title: 'لوحة تحكم الماسح الفوري المباشر (Market Scanner)',
       benefit: 'تفحص عشرات العملات الأعلى سيولة في بايننس دفعة واحدة وتستبعد القمم والعملات ذات الضغط البيعي.',
       howToUse: 'اختر الفريم الزمني وعدد العملات ثم اضغط (بدء فحص السوق) للحصول على أفضل الفرص الجاهزة.',
-      accentColor: const Color(0xFFF0B90B),
+      accentColor: const Color.fromARGB(255, 243, 192, 91),
       showHelpIcon: true,
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF151C2B),
+          color: const Color.fromARGB(255, 19, 32, 49),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFF253047)),
+          border: Border.all(color: const Color.fromARGB(255, 43, 65, 85)),
         ),
         child: Wrap(
           spacing: 20,
@@ -72,7 +72,7 @@ class ScannerControlBar extends StatelessWidget {
                   const SizedBox(width: 8),
                   DropdownButton<String>(
                     value: selectedTimeframe,
-                    dropdownColor: const Color(0xFF1A2232),
+                    dropdownColor: const Color.fromARGB(255, 25, 42, 61),
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -106,7 +106,7 @@ class ScannerControlBar extends StatelessWidget {
                   const SizedBox(width: 8),
                   DropdownButton<int>(
                     value: topCoins,
-                    dropdownColor: const Color(0xFF1A2232),
+                    dropdownColor: const Color.fromARGB(255, 25, 42, 61),
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -163,7 +163,7 @@ class ScannerControlBar extends StatelessWidget {
                         min: 30,
                         max: 80,
                         divisions: 10,
-                        activeColor: const Color(0xFFF0B90B),
+                        activeColor: const Color.fromARGB(255, 243, 192, 91),
                         onChanged: onMinConfidenceChanged,
                       ),
                     ),
@@ -180,7 +180,7 @@ class ScannerControlBar extends StatelessWidget {
                 children: [
                   Checkbox(
                     value: notifyTelegram,
-                    activeColor: const Color(0xFFF0B90B),
+                    activeColor: const Color.fromARGB(255, 243, 192, 91),
                     onChanged: (val) => onNotifyTelegramChanged(val ?? true),
                   ),
                   const Text(
@@ -197,7 +197,7 @@ class ScannerControlBar extends StatelessWidget {
               accentColor: const Color(0xFF00E676),
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF0B90B),
+                  backgroundColor: const Color.fromARGB(255, 243, 192, 91),
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 22,

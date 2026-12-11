@@ -255,7 +255,7 @@ class InspectionTimeframeBar extends StatelessWidget {
       title: 'شريط الأطر الزمنية (Timeframes)',
       benefit: 'يبدّل بين فريمات المضاربة السريعة بالثواني (1s-30s) وفريمات الاتجاه (1m-1d).',
       howToUse: 'استخدم 1h و 4h لتحديد الاتجاه العام، و 15m أو 5m لاقتناص نقطة الدخول الدقيقة.',
-      accentColor: const Color(0xFFF0B90B),
+      accentColor: const Color.fromARGB(255, 243, 192, 91),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
@@ -289,7 +289,7 @@ class InspectionTimeframeBar extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: active
-                                ? const Color(0xFFF0B90B)
+                                ? const Color.fromARGB(255, 243, 192, 91)
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(6),
                           ),

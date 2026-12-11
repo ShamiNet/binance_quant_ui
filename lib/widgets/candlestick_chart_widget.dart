@@ -247,8 +247,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
           title: 'علامة نقطة النصيحة الدلالية (★)',
           benefit: 'تحدد السعر الدقيق الذي ينصح المستشار الكمي بالشراء أو البيع عنده على الشارت.',
           howToUse: 'راقب وصول الشموع إلى هذا الخط النجمي وتأكيد المستطيل العلوي قبل تنفيذ الأمر.',
-          accentColor: const Color(0xFFF0B90B),
-          child: _legendDot('★ نقطة النصيحة', const Color(0xFFF0B90B)),
+          accentColor: const Color.fromARGB(255, 243, 192, 91),
+          child: _legendDot('★ نقطة النصيحة', const Color.fromARGB(255, 243, 192, 91)),
         ),
         InfoExplainBox(
           title: 'المتوسط السريع EMA 20',

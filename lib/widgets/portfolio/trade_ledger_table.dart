@@ -21,7 +21,7 @@ class TradeLedgerTable extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF151C2B),
+          color: const Color.fromARGB(255, 19, 32, 49),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.white10),
         ),

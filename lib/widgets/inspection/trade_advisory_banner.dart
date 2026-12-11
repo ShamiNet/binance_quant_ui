@@ -20,7 +20,7 @@ class TradeAdvisoryBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final adv = report.advisory;
-    Color mainColor = const Color(0xFFF0B90B);
+    Color mainColor = const Color.fromARGB(255, 243, 192, 91);
     IconData actionIcon = Icons.auto_awesome;
 
     if (adv.action == 'BUY_NOW' || adv.action == 'BUY_ZONE_READY') {
@@ -64,7 +64,7 @@ class TradeAdvisoryBanner extends StatelessWidget {
           gradient: LinearGradient(
             colors: [
               mainColor.withValues(alpha: 0.16),
-              const Color(0xFF161D2E),
+              const Color.fromARGB(255, 19, 32, 49),
             ],
             begin: Alignment.centerRight,
             end: Alignment.centerLeft,

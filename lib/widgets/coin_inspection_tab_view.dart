@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'workspace_heading.dart';
+
 import '../models/coin_report.dart';
 import '../models/spot_signal.dart';
 import 'candlestick_chart_widget.dart';
@@ -54,6 +56,11 @@ class CoinInspectionTabView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const WorkspaceHeading(
+            title: 'مختبر تحليل العملة',
+            subtitle: 'السعر، السياق الفني وقرار المستشار مع تحديث لحظي.',
+            icon: Icons.candlestick_chart_outlined,
+          ),
           InspectionTopControlBar(
             symbolController: symbolController,
             selectedTimeframe: selectedTimeframe,

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../info_explain_box.dart';
 
 class ExplainModeSwitch extends StatelessWidget {
-  const ExplainModeSwitch({super.key});
+  const ExplainModeSwitch({super.key, this.compact = false});
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -14,6 +15,18 @@ class ExplainModeSwitch extends StatelessWidget {
       ]),
       builder: (context, _) {
         final active = ExplainModeController.isActive;
+        if (compact) {
+          return IconButton(
+            tooltip: 'تبديل وضع الشرح (Ctrl)',
+            isSelected: ExplainModeController.switchEnabled.value,
+            onPressed: () => ExplainModeController.switchEnabled.value =
+                !ExplainModeController.switchEnabled.value,
+            icon: Icon(
+              Icons.help_outline,
+              color: active ? Colors.cyanAccent : Colors.white70,
+            ),
+          );
+        }
         return Tooltip(
           message: 'فعّل هذا المفتاح أو اضغط مطولاً على زر Ctrl في لوحة المفاتيح لعرض شرح مفصل لأي قسم أو زر عند تمرير الماوس عليه.',
           child: Container(
@@ -21,7 +34,7 @@ class ExplainModeSwitch extends StatelessWidget {
             decoration: BoxDecoration(
               color: active
                   ? Colors.cyanAccent.withValues(alpha: 0.18)
-                  : const Color(0xFF1F293D),
+                  : const Color.fromARGB(255, 25, 42, 61),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: active ? Colors.cyanAccent : Colors.white24,
@@ -74,7 +87,8 @@ class ServerStatusBadge extends StatelessWidget {
     return InfoExplainBox(
       title: 'حالة الاتصال بالخادم الكمي (FastAPI Server)',
       benefit: 'يوضح ما إذا كان محرك التحليل والذكاء الاصطناعي في الخلفية متصلاً وجاهزاً.',
-      howToUse: 'يجب أن يكون باللون الأخضر (8555) لتعمل الفحوصات وأوامر الشراء والبيع.',
+      howToUse:
+          'يجب أن يكون باللون الأخضر لتعمل الفحوصات وأوامر الشراء والبيع.',
       accentColor: isServerOnline ? Colors.greenAccent : Colors.redAccent,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -96,7 +110,7 @@ class ServerStatusBadge extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              isServerOnline ? 'الخادم متصل (8555)' : 'الخادم غير متصل',
+              isServerOnline ? 'الخادم متصل' : 'الخادم غير متصل',
               style: TextStyle(
                 color: isServerOnline ? Colors.greenAccent : Colors.redAccent,
                 fontSize: 12,
@@ -126,14 +140,19 @@ class TestnetBalanceBadge extends StatelessWidget {
       title: 'رصيد الكاش المتاح في محفظة التجربة (USDT)',
       benefit: 'يعرض رصيد الدولار الرقمي الحر المتاح لفتح صفقات شراء جديدة على شبكة Testnet.',
       howToUse: 'تعتمد عليه حاسبة حجم المركز لتحديد مبلغ الشراء المناسب دون مخاطرة زائدة.',
-      accentColor: const Color(0xFFF0B90B),
+      accentColor: const Color.fromARGB(255, 243, 192, 91),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFF1F293D),
+          color: const Color.fromARGB(255, 25, 42, 61),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: const Color(0xFFF0B90B).withValues(alpha: 0.5),
+            color: const Color.fromARGB(
+              255,
+              243,
+              192,
+              91,
+            ).withValues(alpha: 0.5),
           ),
         ),
         child: Row(
@@ -141,7 +160,7 @@ class TestnetBalanceBadge extends StatelessWidget {
             const Icon(
               Icons.account_balance_wallet,
               size: 16,
-              color: Color(0xFFF0B90B),
+              color: Color.fromARGB(255, 243, 192, 91),
             ),
             const SizedBox(width: 6),
             Text(
@@ -182,13 +201,17 @@ class DashboardStatusBanner extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A2232),
+        color: const Color.fromARGB(255, 25, 42, 61),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF2D3A52)),
+        border: Border.all(color: const Color.fromARGB(255, 43, 65, 85)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, color: Color(0xFFF0B90B), size: 20),
+          const Icon(
+            Icons.info_outline,
+            color: Color.fromARGB(255, 243, 192, 91),
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(message, style: const TextStyle(color: Colors.white)),
@@ -236,13 +259,17 @@ class HistoryHeaderBanner extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFF151C2B),
+          color: const Color.fromARGB(255, 19, 32, 49),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white10),
         ),
         child: Row(
           children: [
-            const Icon(Icons.history_edu, color: Color(0xFFF0B90B), size: 20),
+            const Icon(
+              Icons.history_edu,
+              color: Color.fromARGB(255, 243, 192, 91),
+              size: 20,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

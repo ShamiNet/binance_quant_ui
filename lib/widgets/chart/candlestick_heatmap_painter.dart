@@ -33,7 +33,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
     if (action == 'SELL_NOW' || action == 'WAIT_SELL_TARGET') {
       return const Color(0xFFFF5252);
     }
-    return const Color(0xFFF0B90B);
+    return const Color.fromARGB(255, 243, 192, 91);
   }
 
   @override

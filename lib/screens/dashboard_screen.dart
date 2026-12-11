@@ -328,25 +328,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: DefaultTabController(
         length: 6,
         child: Scaffold(
-          backgroundColor: const Color(0xFF0E131D),
+          backgroundColor: const Color.fromARGB(255, 10, 18, 30),
           appBar: AppBar(
-            backgroundColor: const Color(0xFF151C2B),
+            backgroundColor: const Color.fromARGB(255, 19, 32, 49),
             elevation: 0,
             title: const Row(
               children: [
-                Icon(Icons.auto_graph, color: Color(0xFFF0B90B)),
+                Icon(
+                  Icons.auto_graph,
+                  color: Color.fromARGB(255, 243, 192, 91),
+                ),
                 SizedBox(width: 10),
-                Flexible(child: Text(
-                  'منصة التحليل الكمي والذكاء الاصطناعي (Spot Only)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                )),
+                Flexible(
+                  child: Text(
+                    'ارتقاء | منصة التحليل الكمي',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ],
             ),
             actions: [
               ApiAccessButton(onSaved: _refreshDashboard),
-              if (MediaQuery.of(context).size.width > 1050) const ExplainModeSwitch(),
+              ExplainModeSwitch(
+                compact: MediaQuery.of(context).size.width <= 1050,
+              ),
               const SizedBox(width: 10),
               ServerStatusBadge(isServerOnline: _isServerOnline),
               const SizedBox(width: 10),
@@ -369,19 +376,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 10),
             ],
             bottom: const TabBar(
-              indicatorColor: Color(0xFFF0B90B),
-              labelColor: Color(0xFFF0B90B),
+              padding: EdgeInsets.fromLTRB(18, 4, 18, 12),
+              labelColor: Color.fromARGB(255, 67, 211, 218),
               unselectedLabelColor: Colors.white60,
               tabs: [
-                Tab(icon: Icon(Icons.radar), text: 'الماسح الفوري المباشر'),
+                Tab(icon: Icon(Icons.radar), text: 'الماسح المباشر'),
                 Tab(
                   icon: Icon(Icons.account_balance_wallet_outlined),
-                  text: 'المحفظة والصفقات المفتوحة',
+                  text: 'المحفظة',
                 ),
-                Tab(icon: Icon(Icons.history), text: 'سجل الإشارات المحفوظة'),
+                Tab(icon: Icon(Icons.history), text: 'سجل الإشارات'),
                 Tab(
                   icon: Icon(Icons.fact_check_outlined),
-                  text: 'فحص وتقرير عملة',
+                  text: 'تحليل العملة',
                 ),
                 Tab(icon: Icon(Icons.query_stats), text: 'الاختبار الرجعي'),
                 Tab(icon: Icon(Icons.model_training), text: 'حالة التدريب'),
@@ -505,5 +512,3 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
-
-

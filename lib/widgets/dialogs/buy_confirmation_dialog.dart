@@ -243,7 +243,7 @@ Future<void> showBuyConfirmationDialog({
                         title: 'مبلغ الشراء الفعلي (USDT)',
                         benefit: 'المبلغ الإجمالي بالدولار الرقمي الذي سيتم شراء العملة به الآن.',
                         howToUse: 'يُملأ تلقائياً من الحاسبة أعلاه، ويمكنك تعديله يدوياً بما لا يتجاوز رصيدك المتاح.',
-                        accentColor: const Color(0xFFF0B90B),
+                        accentColor: const Color.fromARGB(255, 243, 192, 91),
                         child: TextField(
                           controller: amountController,
                           keyboardType: const TextInputType.numberWithOptions(
@@ -264,7 +264,7 @@ Future<void> showBuyConfirmationDialog({
                             ),
                             suffixText: 'USDT',
                             suffixStyle: const TextStyle(
-                              color: Color(0xFFF0B90B),
+                              color: Color.fromARGB(255, 243, 192, 91),
                             ),
                           ),
                         ),

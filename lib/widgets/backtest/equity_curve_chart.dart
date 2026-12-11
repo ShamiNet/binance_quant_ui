@@ -30,7 +30,7 @@ class EquityCurveChart extends StatelessWidget {
       height: 215,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF151C28),
+        color: const Color.fromARGB(255, 19, 32, 49),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white12),
       ),

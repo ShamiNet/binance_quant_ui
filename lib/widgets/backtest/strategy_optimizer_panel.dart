@@ -86,7 +86,7 @@ class _StrategyOptimizerPanelState extends State<StrategyOptimizerPanel> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF151C28),
+        color: const Color.fromARGB(255, 19, 32, 49),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white12),
       ),
@@ -98,7 +98,7 @@ class _StrategyOptimizerPanelState extends State<StrategyOptimizerPanel> {
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Icon(Icons.auto_fix_high, color: Color(0xFFF0B90B), size: 20),
+              const Icon(Icons.auto_fix_high, color: Color.fromARGB(255, 243, 192, 91), size: 20),
               const Text('محسّن الاستراتيجية الذكي (Grid Search - 36 توليفة)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
               SizedBox(
                 width: 145,
@@ -111,9 +111,9 @@ class _StrategyOptimizerPanelState extends State<StrategyOptimizerPanel> {
               ),
               ElevatedButton.icon(
                 onPressed: _optimizing ? null : _runOptimize,
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1F2A3D), foregroundColor: const Color(0xFFF0B90B)),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1F2A3D), foregroundColor: const Color.fromARGB(255, 243, 192, 91)),
                 icon: _optimizing
-                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFF0B90B)))
+                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Color.fromARGB(255, 243, 192, 91)))
                     : const Icon(Icons.tune),
                 label: Text(_optimizing ? 'جاري البحث عن الأفضل...' : 'اكتشاف أفضل SL / TP / AI'),
               ),

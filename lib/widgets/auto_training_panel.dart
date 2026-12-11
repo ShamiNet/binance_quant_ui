@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/auto_training_status.dart';
+import '../quant_theme.dart';
+import 'workspace_heading.dart';
 import '../services/auto_training_service.dart';
 
 class AutoTrainingPanel extends StatefulWidget {
@@ -89,12 +91,10 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      const Text(
-        'التدريب التلقائي',
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-      ),
-      const Text(
-        'الأهلية للمحاولة لا تعني اكتمال بيانات التحقق. النتائج المعروضة تخص آخر قرار مكتمل؛ ليست ضماناً للربح.',
+      const WorkspaceHeading(
+        title: 'التدريب التلقائي',
+        subtitle: 'الأهلية للمحاولة لا تعني اكتمال بيانات التحقق. النتائج المعروضة تخص آخر قرار مكتمل؛ ليست ضماناً للربح.',
+        icon: Icons.model_training,
       ),
       if (_offline)
         const Text(
@@ -117,32 +117,108 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
         const Text(
           'الخادم لا يوفر تفاصيل العرض بعد؛ لا تتوفر مواعيد أو نتائج مؤكدة.',
         ),
-      ...?_status?.frames.map(_card),
+      const SizedBox(height: 24),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 1180
+              ? 3
+              : constraints.maxWidth >= 760
+              ? 2
+              : 1;
+          final width = (constraints.maxWidth - (columns - 1) * 18) / columns;
+          return Wrap(
+            spacing: 18,
+            runSpacing: 18,
+            children: [
+              for (final frame in _status?.frames ?? <TrainingFrame>[])
+                SizedBox(width: width, child: _card(frame)),
+            ],
+          );
+        },
+      ),
     ],
   );
+  Color _phaseColor(String phase) => switch (phase) {
+    'training' || 'evaluating' => QuantTheme.cyan,
+    'accepted' || 'promoted' => Colors.greenAccent,
+    'failed' || 'rejected' => QuantTheme.amber,
+    _ => QuantTheme.muted,
+  };
+
   Widget _card(TrainingFrame frame) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${frame.timeframe} — ${_label(frame.phase)}',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: QuantTheme.raised,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  frame.timeframe,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: QuantTheme.cyan,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                flex: 4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _phaseColor(frame.phase).withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _phaseColor(frame.phase).withValues(alpha: .35),
+                    ),
+                  ),
+                  child: Text(
+                    _label(frame.phase),
+                    style: TextStyle(
+                      color: _phaseColor(frame.phase),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          Text('أهلية المحاولة التالية: ${_time(frame.nextEligibleAt)}'),
+          const SizedBox(height: 20),
+          _date('أهلية المحاولة التالية', frame.nextEligibleAt),
           if (frame.currentReasonCodes.isNotEmpty)
             Text(
               'سبب الحالة الحالية: ${frame.currentReasonCodes.map(_label).join('، ')}',
+              style: const TextStyle(color: QuantTheme.amber, height: 1.6),
             ),
-          Text('جاهزية بيانات التحقق: ${_time(frame.validationReadyAt)}'),
-          Text('آخر محاولة: ${_time(frame.lastAttemptAt)}'),
-          Text('آخر نتيجة مكتملة: ${_time(frame.lastCompletedAt)}'),
+          _date('جاهزية بيانات التحقق', frame.validationReadyAt),
+          const Divider(height: 26),
+          _date('آخر محاولة', frame.lastAttemptAt),
+          _date('آخر نتيجة مكتملة', frame.lastCompletedAt),
+          const SizedBox(height: 10),
           Text(
             'قرار آخر نتيجة: ${frame.decision == null ? 'غير متاح' : _label(frame.decision!)}',
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 8),
           Text(
             'الأسباب: ${frame.reasonCodes.isEmpty ? 'غير متاحة' : frame.reasonCodes.map(_label).join('، ')}',
+            style: const TextStyle(
+              color: QuantTheme.muted,
+              fontSize: 12,
+              height: 1.6,
+            ),
           ),
           _metrics('المرشح', frame.candidateMetrics),
           _metrics('النموذج الحالي', frame.incumbentMetrics),
@@ -150,8 +226,62 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
       ),
     ),
   );
-  Widget _metrics(String title, Map<String, dynamic> metrics) => Text(
-    '$title: ${metrics.isEmpty ? 'لا توجد مقاييس مؤكدة' : metrics.entries.where((e) => e.value is num || e.value is String || e.value is bool).map((e) => '${_label(e.key)}: ${e.value}').join(' · ')}',
+  Widget _date(String label, DateTime? value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        Text(
+          '$label:',
+          style: const TextStyle(color: QuantTheme.muted, fontSize: 12),
+        ),
+        Text(
+          _time(value),
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
+  );
+  Widget _metrics(String title, Map<String, dynamic> metrics) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(top: 14),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: QuantTheme.background,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: QuantTheme.line),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: QuantTheme.cyan,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (metrics.isEmpty)
+          const Text(
+            'لا توجد مقاييس مؤكدة',
+            style: TextStyle(color: QuantTheme.muted, fontSize: 12),
+          ),
+        for (final entry in metrics.entries.where(
+          (e) => e.value is num || e.value is String || e.value is bool,
+        ))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              '${_label(entry.key)}: ${entry.value}',
+              style: const TextStyle(fontSize: 12, height: 1.5),
+            ),
+          ),
+      ],
+    ),
   );
   String _time(DateTime? date) => date == null
       ? 'غير متاح'

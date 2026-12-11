@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/dashboard_screen.dart';
 import 'services/api_credentials.dart';
+import 'quant_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,13 +18,7 @@ class BinanceQuantApp extends StatelessWidget {
     return MaterialApp(
       title: 'Binance Spot Quant & AI',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0E131D),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFF0B90B),
-          secondary: Color(0xFF00C853),
-        ),
-      ),
+      theme: QuantTheme.dark,
       home: const DashboardScreen(),
     );
   }
