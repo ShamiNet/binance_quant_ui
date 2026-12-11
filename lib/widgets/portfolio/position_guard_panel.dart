@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../models/guard_status.dart';
 import '../../quant_theme.dart';
 import '../../services/quant_api_service.dart';
 import '../info_explain_box.dart';
 import '../inspection/inspection_formatters.dart';
+import 'guard_summary_bar.dart';
+import 'guarded_position_card.dart';
 
 class PositionGuardPanel extends StatefulWidget {
   const PositionGuardPanel({super.key});
@@ -17,8 +20,7 @@ class PositionGuardPanel extends StatefulWidget {
 class PositionGuardPanelState extends State<PositionGuardPanel> {
   final QuantApiService _api = QuantApiService();
   bool _guardEnabled = true;
-  List<dynamic> _guardedPositions = [];
-  List<dynamic> _guardLogs = [];
+  PositionGuardStatus? _status;
   Timer? _guardTimer;
 
   @override
@@ -39,14 +41,14 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
 
   Future<void> loadGuardStatus() async {
     try {
-      final status = await _api.getPositionGuardStatus();
+      final raw = await _api.getPositionGuardStatus();
       if (!mounted) return;
-      final rawPos = (status['positions'] as List<dynamic>?) ?? [];
-      final rawLogs = (status['recent_logs'] as List<dynamic>?) ?? [];
+      final parsed = PositionGuardStatus.fromJson(
+        Map<String, dynamic>.from(raw as Map),
+      );
       setState(() {
-        _guardEnabled = status['guard_enabled'] == true;
-        _guardedPositions = rawPos;
-        _guardLogs = rawLogs;
+        _guardEnabled = parsed.guardEnabled;
+        _status = parsed;
       });
     } catch (_) {}
   }
@@ -55,6 +57,7 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
     final updated = await _api.togglePositionGuard(value);
     if (!mounted) return;
     setState(() => _guardEnabled = updated);
+    await loadGuardStatus();
   }
 
   Future<void> _removeGuard(String symbol) async {
@@ -62,16 +65,37 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
     await loadGuardStatus();
   }
 
+  String _formatExitReason(String reason) {
+    switch (reason) {
+      case 'TAKE_PROFIT_1':
+        return 'هدف TP1';
+      case 'TRAILING_SL':
+        return 'وقف متحرك';
+      case 'STOP_LOSS':
+        return 'وقف خسارة SL';
+      default:
+        return reason;
+    }
+  }
+
+  String _formatCheckClock(String? isoTime) {
+    if (isoTime == null || !isoTime.contains('T')) return '';
+    return isoTime.split('T').last;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final positions = _status?.positions ?? const <GuardedPosition>[];
+    final logs = _status?.recentLogs ?? const <GuardExecutionLog>[];
     final guardAccent = _guardEnabled ? QuantTheme.emerald : QuantTheme.muted;
+    final lastClock = _formatCheckClock(_status?.lastCheckAt);
 
     return InfoExplainBox(
       title: 'مراقب الصفقات وإدارة المخاطر الآلي (Position Guard)',
       benefit:
-          'يراقب صفقاتك المفتوحة في الخلفية كل 4 ثوانٍ لحماية أرباحك وتقليل خسائرك تلقائياً دون تدخل يدوي.',
+          'يراقب صفقاتك المفتوحة في الخلفية كل 4 ثوانٍ لحماية أرباحك وتقليل خسائرك تلقائياً مع تحليل لحظي للقيمة والمخاطر والسيولة.',
       howToUse:
-          'اترك المفتاح مفعلاً؛ عند شراء أي عملة من المنصة سينقل النظام وقف الخسارة إلى نقطة التعادل (Break-Even) ثم يلاحق الأرباح (Trailing Stop) ويغلق الصفقة عند تحقق الهدف.',
+          'اترك المفتاح مفعلاً؛ يعرض المراقب شريط التقدم السعري بين وقف الخسارة والهدف، وينقل الوقف لنقطة التعادل ثم يلاحق القمم تلقائياً.',
       accentColor: QuantTheme.emerald,
       showHelpIcon: true,
       child: Container(
@@ -80,107 +104,142 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
           borderColor: _guardEnabled
               ? QuantTheme.emerald.withValues(alpha: 0.42)
               : QuantTheme.line,
-          glow: _guardEnabled && _guardedPositions.isNotEmpty,
+          glow: _guardEnabled && positions.isNotEmpty,
           radius: 14,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: guardAccent.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: guardAccent.withValues(alpha: 0.4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: guardAccent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: guardAccent.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.security_rounded,
+                        color: guardAccent,
+                        size: 20,
+                      ),
                     ),
-                  ),
-                  child: Icon(
-                    Icons.security_rounded,
-                    color: guardAccent,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 11),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'مراقب الصفقات وإدارة المخاطر في الخلفية (Position Guard)',
-                        style: TextStyle(
-                          color: QuantTheme.textPrimary,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
+                    const SizedBox(width: 11),
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'مراقب الصفقات وإدارة المخاطر في الخلفية (Position Guard)',
+                          style: TextStyle(
+                            color: QuantTheme.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'يدير تلقائياً تأمين نقطة الدخول (Break-Even)، الوقف المتحرك (Trailing Stop)، والإغلاق الآلي عند تحقق TP1 أو SL كل 4 ثوانٍ.',
-                        style: TextStyle(
-                          color: QuantTheme.muted,
-                          fontSize: 12,
-                          height: 1.4,
+                        SizedBox(height: 3),
+                        Text(
+                          'تحليل لحظي للقيمة، العائد للمخاطرة (R:R)، تأمين نقطة الدخول، وملاحقة القمم كل 4 ثوانٍ.',
+                          style: TextStyle(
+                            color: QuantTheme.muted,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 6,
-                  ),
-                  decoration: QuantTheme.pillBadgeDecoration(
-                    guardAccent,
-                    radius: 20,
-                    fillAlpha: 0.12,
-                    borderAlpha: 0.45,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (lastClock.isNotEmpty)
                       Container(
-                        width: 7,
-                        height: 7,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
-                          color: guardAccent,
-                          shape: BoxShape.circle,
+                          color: QuantTheme.background,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: QuantTheme.line),
+                        ),
+                        child: Text(
+                          'آخر فحص: $lastClock',
+                          style: QuantTheme.tabularNumberStyle(
+                            color: QuantTheme.muted,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _guardEnabled
-                            ? 'نشط (${_guardedPositions.length} صفقات مراقبة)'
-                            : 'متوقف مؤقتاً',
-                        style: QuantTheme.tabularNumberStyle(
-                          color: guardAccent,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                InfoExplainBox(
-                  title: 'تشغيل / إيقاف الحماية الآلية',
-                  benefit:
-                      'يتحكم في تفعيل المراقبة التلقائية للصفقات في الخلفية.',
-                  howToUse:
-                      'اتركه مفعلاً دائماً لضمان الإغلاق الآلي عند الأهداف أو وقف الخسارة.',
-                  accentColor: QuantTheme.emerald,
-                  child: Switch(
-                    value: _guardEnabled,
-                    onChanged: _toggleGuard,
-                  ),
+                      decoration: QuantTheme.pillBadgeDecoration(
+                        guardAccent,
+                        radius: 20,
+                        fillAlpha: 0.12,
+                        borderAlpha: 0.45,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: guardAccent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _guardEnabled
+                                ? 'نشط (${positions.length} صفقات مراقبة)'
+                                : 'متوقف مؤقتاً',
+                            style: QuantTheme.tabularNumberStyle(
+                              color: guardAccent,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    InfoExplainBox(
+                      title: 'تشغيل / إيقاف الحماية الآلية',
+                      benefit:
+                          'يتحكم في تفعيل المراقبة التلقائية للصفقات في الخلفية.',
+                      howToUse:
+                          'اتركه مفعلاً دائماً لضمان الإغلاق الآلي عند الأهداف أو وقف الخسارة.',
+                      accentColor: QuantTheme.emerald,
+                      child: Switch(
+                        value: _guardEnabled,
+                        onChanged: _toggleGuard,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            if (_guardedPositions.isEmpty) ...[
+            if (_status != null &&
+                (positions.isNotEmpty || logs.isNotEmpty)) ...[
+              const SizedBox(height: 14),
+              GuardSummaryBar(summary: _status!.summary),
+            ],
+            if (positions.isEmpty) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -202,7 +261,7 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
                     SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        'لا توجد صفقات تحت المراقبة حالياً. عند تنفيذ أي صفقة شراء جديدة من المنصة ستظهر هنا تلقائياً.',
+                        'لا توجد صفقات تحت المراقبة حالياً. عند تنفيذ أي صفقة شراء جديدة من المنصة ستظهر هنا مع كافة حساباتها اللحظية.',
                         style: TextStyle(
                           color: QuantTheme.textSecondary,
                           fontSize: 12,
@@ -214,193 +273,106 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
               ),
             ] else ...[
               const SizedBox(height: 14),
-              ..._guardedPositions.map((rawItem) {
-                final pos = Map<String, dynamic>.from(rawItem as Map);
-                final sym = (pos['symbol'] ?? '').toString();
-                final entry = (pos['entry_price'] as num?)?.toDouble() ?? 0.0;
-                final last = (pos['last_price'] as num?)?.toDouble() ?? entry;
-                final sl = (pos['stop_loss'] as num?)?.toDouble() ?? 0.0;
-                final tp1 = (pos['take_profit_1'] as num?)?.toDouble() ?? 0.0;
-                final pnl =
-                    (pos['unrealized_pnl_pct'] as num?)?.toDouble() ?? 0.0;
-                final beTriggered = pos['break_even_triggered'] == true;
-                final trailingOn = pos['trailing_stop_enabled'] == true;
-                final pnlColor =
-                    pnl >= 0 ? QuantTheme.emerald : QuantTheme.crimson;
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 9),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
-                  ),
-                  decoration: BoxDecoration(
-                    color: QuantTheme.background,
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(
-                      color: pnlColor.withValues(alpha: 0.3),
+              for (final pos in positions)
+                GuardedPositionCard(
+                  position: pos,
+                  onRemove: () => _removeGuard(pos.symbol),
+                ),
+            ],
+            if (logs.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: QuantTheme.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: QuantTheme.line),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.history_toggle_off_rounded,
+                          size: 15,
+                          color: QuantTheme.cyan,
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          'سجل الإغلاق الآلي الأخير',
+                          style: TextStyle(
+                            color: QuantTheme.textSecondary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
+                    const SizedBox(height: 8),
+                    for (final log in logs.reversed.take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 5),
                         child: Wrap(
-                          spacing: 14,
-                          runSpacing: 8,
+                          spacing: 10,
+                          runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: QuantTheme.raised,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: QuantTheme.line),
-                              ),
-                              child: Text(
-                                sym,
-                                textDirection: TextDirection.ltr,
-                                style: const TextStyle(
-                                  color: QuantTheme.textPrimary,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
-                                ),
-                              ),
-                            ),
                             Text(
-                              'دخول: ${formatCryptoPrice(entry)}  |  حالي: ${formatCryptoPrice(last)}',
-                              style: QuantTheme.tabularNumberStyle(
-                                color: QuantTheme.textSecondary,
+                              log.symbol,
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(
+                                color: QuantTheme.textPrimary,
+                                fontWeight: FontWeight.w800,
                                 fontSize: 12,
                               ),
                             ),
-                            Text(
-                              'SL المحدّث: ${formatCryptoPrice(sl)}  |  TP1: ${formatCryptoPrice(tp1)}',
-                              style: QuantTheme.tabularNumberStyle(
-                                color: QuantTheme.amber,
-                                fontSize: 12,
-                              ),
-                            ),
-                            if (beTriggered)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: QuantTheme.pillBadgeDecoration(
-                                  QuantTheme.cyan,
-                                  radius: 7,
-                                ),
-                                child: const Text(
-                                  'Break-Even مؤمّن',
-                                  style: TextStyle(
-                                    color: QuantTheme.cyan,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            if (trailingOn)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: QuantTheme.pillBadgeDecoration(
-                                  QuantTheme.violet,
-                                  radius: 7,
-                                ),
-                                child: const Text(
-                                  'Trailing Stop',
-                                  style: TextStyle(
-                                    color: QuantTheme.violet,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
+                                horizontal: 7,
+                                vertical: 2,
                               ),
                               decoration: QuantTheme.pillBadgeDecoration(
-                                pnlColor,
-                                radius: 7,
-                                fillAlpha: 0.14,
+                                log.pnlPct >= 0
+                                    ? QuantTheme.emerald
+                                    : QuantTheme.crimson,
+                                radius: 6,
                               ),
                               child: Text(
-                                '${pnl >= 0 ? '+' : ''}${pnl.toStringAsFixed(2)}%',
-                                textDirection: TextDirection.ltr,
-                                style: QuantTheme.tabularNumberStyle(
-                                  color: pnlColor,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12.5,
+                                _formatExitReason(log.reason),
+                                style: TextStyle(
+                                  color: log.pnlPct >= 0
+                                      ? QuantTheme.emerald
+                                      : QuantTheme.crimson,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
+                              ),
+                            ),
+                            Text(
+                              'إغلاق: ${formatCryptoPrice(log.exitPrice)}',
+                              textDirection: TextDirection.ltr,
+                              style: QuantTheme.tabularNumberStyle(
+                                color: QuantTheme.textSecondary,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                            Text(
+                              '${log.pnlPct >= 0 ? '+' : ''}${log.pnlPct.toStringAsFixed(2)}% (${log.pnlUsdt >= 0 ? '+' : ''}\$${log.pnlUsdt.toStringAsFixed(2)})',
+                              textDirection: TextDirection.ltr,
+                              style: QuantTheme.tabularNumberStyle(
+                                color: log.pnlPct >= 0
+                                    ? QuantTheme.emerald
+                                    : QuantTheme.crimson,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: 'إيقاف المراقبة لهذه العملة',
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: QuantTheme.muted,
-                          size: 18,
-                        ),
-                        onPressed: () => _removeGuard(sym),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-            if (_guardLogs.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Builder(
-                builder: (_) {
-                  final lastLog = Map<String, dynamic>.from(
-                    _guardLogs.last as Map,
-                  );
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: QuantTheme.emerald.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: QuantTheme.emerald.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.history_toggle_off_rounded,
-                          size: 15,
-                          color: QuantTheme.emerald,
-                        ),
-                        const SizedBox(width: 7),
-                        Flexible(
-                          child: Text(
-                            'آخر إغلاق آلي: ${lastLog['symbol']} (${lastLog['reason']}) | العائد: ${lastLog['pnl_pct']}%',
-                            style: QuantTheme.tabularNumberStyle(
-                              color: QuantTheme.emerald,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                  ],
+                ),
               ),
             ],
           ],
