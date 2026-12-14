@@ -7,6 +7,7 @@ import '../info_explain_box.dart';
 import 'inspection_formatters.dart';
 
 class InspectionTopControlBar extends StatelessWidget {
+  final VoidCallback? onDefaultsPressed;
   final TextEditingController symbolController;
   final String selectedTimeframe;
   final bool isAutoRefresh;
@@ -21,6 +22,7 @@ class InspectionTopControlBar extends StatelessWidget {
   final ValueChanged<SpotSignal> onBuyPressed;
 
   const InspectionTopControlBar({
+    this.onDefaultsPressed,
     super.key,
     required this.symbolController,
     required this.selectedTimeframe,
@@ -56,10 +58,8 @@ class InspectionTopControlBar extends StatelessWidget {
 
     return InfoExplainBox(
       title: 'شريط التحكم والفحص اللحظي',
-      benefit:
-          'يتيح اختيار أي زوج عملات وفحصه فورياً أو تدريب نموذج الذكاء الاصطناعي على الفريم الحالي.',
-      howToUse:
-          'اكتب رمز العملة أو اخترها من الأزرار السريعة، وفعّل التحديث اللحظي لمتابعة تغير الإشارات والنصيحة تلقائياً.',
+      benefit: 'يتيح اختيار أي زوج عملات وفحصه فورياً أو تدريب نموذج الذكاء الاصطناعي على الفريم الحالي.',
+      howToUse: 'اكتب رمز العملة أو اخترها من الأزرار السريعة، وفعّل التحديث اللحظي لمتابعة تغير الإشارات والنصيحة تلقائياً.',
       accentColor: QuantTheme.cyan,
       showHelpIcon: true,
       child: Container(
@@ -73,6 +73,12 @@ class InspectionTopControlBar extends StatelessWidget {
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                if (onDefaultsPressed != null)
+                  OutlinedButton.icon(
+                    onPressed: onDefaultsPressed,
+                    icon: const Icon(Icons.settings_outlined, size: 18),
+                    label: const Text('إعدادات البداية'),
+                  ),
                 SizedBox(
                   width: 175,
                   child: TextField(
@@ -86,7 +92,10 @@ class InspectionTopControlBar extends StatelessWidget {
                     decoration: const InputDecoration(
                       labelText: 'رمز العملة',
                       hintText: 'SOL/USDT',
-                      prefixIcon: Icon(Icons.currency_exchange_rounded, size: 17),
+                      prefixIcon: Icon(
+                        Icons.currency_exchange_rounded,
+                        size: 17,
+                      ),
                       isDense: true,
                     ),
                     onSubmitted: (val) {
@@ -126,10 +135,8 @@ class InspectionTopControlBar extends StatelessWidget {
                 ),
                 InfoExplainBox(
                   title: 'تدريب نموذج AI للفريم الحالي',
-                  benefit:
-                      'يسحب البيانات التاريخية لأعلى 10 عملات ويدرّب خوارزمية LightGBM و CatBoost و XGBoost على سلوك السعر الحديث.',
-                  howToUse:
-                      'اضغط لتحديث ذكاء النموذج عند تغير حركة السوق على فريمات 1m أو 15m أو 1h أو 4h.',
+                  benefit: 'يسحب البيانات التاريخية لأعلى 10 عملات ويدرّب خوارزمية LightGBM و CatBoost و XGBoost على سلوك السعر الحديث.',
+                  howToUse: 'اضغط لتحديث ذكاء النموذج عند تغير حركة السوق على فريمات 1m أو 15m أو 1h أو 4h.',
                   accentColor: QuantTheme.amber,
                   child: OutlinedButton.icon(
                     onPressed: (!isServerOnline || isTrainingAi)
@@ -223,10 +230,8 @@ class InspectionTopControlBar extends StatelessWidget {
                 if (report != null)
                   InfoExplainBox(
                     title: 'تنفيذ شراء ذكي (Testnet)',
-                    benefit:
-                        'يفتح حاسبة حجم المركز وفق نسبة المخاطرة ويفعّل الحماية الآلية في الخلفية.',
-                    howToUse:
-                        'اضغط لاختيار نسبة المخاطرة وتفعيل Break-Even و Trailing Stop تلقائياً.',
+                    benefit: 'يفتح حاسبة حجم المركز وفق نسبة المخاطرة ويفعّل الحماية الآلية في الخلفية.',
+                    howToUse: 'اضغط لاختيار نسبة المخاطرة وتفعيل Break-Even و Trailing Stop تلقائياً.',
                     accentColor: QuantTheme.emerald,
                     child: Container(
                       decoration: BoxDecoration(
@@ -234,8 +239,9 @@ class InspectionTopControlBar extends StatelessWidget {
                         boxShadow: isServerOnline
                             ? [
                                 BoxShadow(
-                                  color: QuantTheme.emerald
-                                      .withValues(alpha: 0.22),
+                                  color: QuantTheme.emerald.withValues(
+                                    alpha: 0.22,
+                                  ),
                                   blurRadius: 12,
                                   offset: const Offset(0, 3),
                                 ),
@@ -364,10 +370,8 @@ class InspectionTimeframeBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return InfoExplainBox(
       title: 'شريط الأطر الزمنية (Timeframes)',
-      benefit:
-          'يبدّل بين فريمات المضاربة السريعة بالثواني (1s-30s) وفريمات الاتجاه (1m-1d).',
-      howToUse:
-          'استخدم 1h و 4h لتحديد الاتجاه العام، و 15m أو 5m لاقتناص نقطة الدخول الدقيقة.',
+      benefit: 'يبدّل بين فريمات المضاربة السريعة بالثواني (1s-30s) وفريمات الاتجاه (1m-1d).',
+      howToUse: 'استخدم 1h و 4h لتحديد الاتجاه العام، و 15m أو 5m لاقتناص نقطة الدخول الدقيقة.',
       accentColor: QuantTheme.amber,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -419,14 +423,15 @@ class InspectionTimeframeBar extends StatelessWidget {
                               color: active
                                   ? QuantTheme.amber
                                   : isSec
-                                      ? QuantTheme.amber.withValues(alpha: 0.28)
-                                      : QuantTheme.line,
+                                  ? QuantTheme.amber.withValues(alpha: 0.28)
+                                  : QuantTheme.line,
                             ),
                             boxShadow: active
                                 ? [
                                     BoxShadow(
-                                      color: QuantTheme.amber
-                                          .withValues(alpha: 0.25),
+                                      color: QuantTheme.amber.withValues(
+                                        alpha: 0.25,
+                                      ),
                                       blurRadius: 8,
                                       offset: const Offset(0, 2),
                                     ),
@@ -440,8 +445,8 @@ class InspectionTimeframeBar extends StatelessWidget {
                               color: active
                                   ? QuantTheme.background
                                   : isSec
-                                      ? QuantTheme.amber
-                                      : QuantTheme.textSecondary,
+                                  ? QuantTheme.amber
+                                  : QuantTheme.textSecondary,
                               fontWeight: FontWeight.w800,
                               fontSize: 12,
                             ),

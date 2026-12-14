@@ -230,11 +230,10 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       }
 
       if (c.signal == 'BUY') {
-        final pctLabel = '${(c.aiProb * 100).toStringAsFixed(0)}%';
         _drawSignalBadge(
           canvas,
           Offset(centerX, math.min(candleAreaHeight - 16, lowY + 12)),
-          '▲ $pctLabel',
+          '▲ توصية شراء',
           QuantTheme.emerald,
           QuantTheme.background,
         );
@@ -242,7 +241,7 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         _drawSignalBadge(
           canvas,
           Offset(centerX, math.min(candleAreaHeight - 16, lowY + 12)),
-          '◆ قاع',
+          '◆ قاع محتمل',
           QuantTheme.cyan,
           QuantTheme.background,
         );
@@ -289,7 +288,8 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
     }
 
     // شارة السعر اللحظي على محور الأسعار الجانبي
-    final lastCloseY = priceToY(currentClose).clamp(8.0, candleAreaHeight - 8.0);
+    final lastCloseY = priceToY(currentClose)
+        .clamp(8.0, candleAreaHeight - 8.0);
     final lastIsBull = candles.last.close >= candles.last.open;
     final livePriceColor = lastIsBull ? QuantTheme.emerald : QuantTheme.crimson;
 
@@ -310,7 +310,9 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
       canvas,
       _formatAxisPrice(currentClose),
       Offset(chartWidth + 6, lastCloseY - 6),
-      color: liveIsDarkText(livePriceColor) ? QuantTheme.background : Colors.white,
+      color: liveIsDarkText(livePriceColor)
+          ? QuantTheme.background
+          : Colors.white,
       fontSize: 9.5,
       fontWeight: FontWeight.w800,
     );
@@ -458,15 +460,12 @@ class CandlestickAndHeatmapPainter extends CustomPainter {
         crossPaint,
       );
       canvas.drawLine(Offset(0, hy), Offset(chartWidth, hy), crossPaint);
-      canvas.drawCircle(
-        Offset(hx, hy),
-        3.5,
-        Paint()..color = QuantTheme.cyan,
-      );
+      canvas.drawCircle(Offset(hx, hy), 3.5, Paint()..color = QuantTheme.cyan);
     }
   }
 
-  bool liveIsDarkText(Color c) => c == QuantTheme.emerald || c == QuantTheme.amber;
+  bool liveIsDarkText(Color c) =>
+      c == QuantTheme.emerald || c == QuantTheme.amber;
 
   Color _aiConfidenceToHeatColor(double prob, String signal) {
     if (signal == 'FILTERED') {

@@ -27,6 +27,24 @@ SpotSignal reportToSpotSignal(CoinInspectionReport r) {
   final tp2 = r.takeProfit2 > 0 ? r.takeProfit2 : entry * 1.045;
 
   return SpotSignal.fromJson({
+    'entry_context': {
+      'source': 'client_inspection',
+      'recommendation_action': r.reportedAdvisory?['action'],
+      'recommendation_headline': r.reportedAdvisory?['headline'],
+      'final_signal': r.reportedSignal,
+      'advisory_action': r.reportedAdvisory?['action'],
+      'advisory_confidence_pct': r.reportedAdvisory?['confidence_pct'],
+      'ai_confidence_pct': r.reportedAiConfidence,
+      'applied_threshold_pct': r.reportedAiThreshold,
+      'decision_at': r.decisionAt,
+      'response_at': r.responseAt,
+      'advisory_updated_at': r.reportedAdvisory?['updated_at'],
+      'reference_entry': r.entryPrice > 0 ? r.entryPrice : null,
+      'stop_loss': r.stopLoss > 0 ? r.stopLoss : null,
+      'take_profit_1': r.takeProfit1 > 0 ? r.takeProfit1 : null,
+      'take_profit_2': r.takeProfit2 > 0 ? r.takeProfit2 : null,
+      'mtf_confirmation': r.reportedMtfConfirmation,
+    },
     'symbol': r.symbol,
     'timeframe': r.timeframe,
     'strategy_revision': r.strategyRevision,

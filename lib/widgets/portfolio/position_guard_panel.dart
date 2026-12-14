@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../models/guard_status.dart';
+import 'guard_close_details_dialog.dart';
 import '../../quant_theme.dart';
 import '../../services/quant_api_service.dart';
 import '../info_explain_box.dart';
@@ -71,6 +72,8 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
         return 'هدف TP1';
       case 'TRAILING_SL':
         return 'وقف متحرك';
+      case 'BREAK_EVEN_SL':
+        return 'وقف تأمين الدخول';
       case 'STOP_LOSS':
         return 'وقف خسارة SL';
       default:
@@ -83,6 +86,13 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
     return isoTime.split('T').last;
   }
 
+  void _showCloseEvidence(GuardExecutionLog log) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => GuardCloseDetailsDialog(log: log),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final positions = _status?.positions ?? const <GuardedPosition>[];
@@ -92,10 +102,8 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
 
     return InfoExplainBox(
       title: 'مراقب الصفقات وإدارة المخاطر الآلي (Position Guard)',
-      benefit:
-          'يراقب صفقاتك المفتوحة في الخلفية كل 4 ثوانٍ لحماية أرباحك وتقليل خسائرك تلقائياً مع تحليل لحظي للقيمة والمخاطر والسيولة.',
-      howToUse:
-          'اترك المفتاح مفعلاً؛ يعرض المراقب شريط التقدم السعري بين وقف الخسارة والهدف، وينقل الوقف لنقطة التعادل ثم يلاحق القمم تلقائياً.',
+      benefit: 'يراقب صفقاتك المفتوحة في الخلفية كل 4 ثوانٍ لحماية أرباحك وتقليل خسائرك تلقائياً مع تحليل لحظي للقيمة والمخاطر والسيولة.',
+      howToUse: 'اترك المفتاح مفعلاً؛ يعرض المراقب شريط التقدم السعري بين وقف الخسارة والهدف، وينقل الوقف لنقطة التعادل ثم يلاحق القمم تلقائياً.',
       accentColor: QuantTheme.emerald,
       showHelpIcon: true,
       child: Container(
@@ -220,10 +228,8 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
                     ),
                     InfoExplainBox(
                       title: 'تشغيل / إيقاف الحماية الآلية',
-                      benefit:
-                          'يتحكم في تفعيل المراقبة التلقائية للصفقات في الخلفية.',
-                      howToUse:
-                          'اتركه مفعلاً دائماً لضمان الإغلاق الآلي عند الأهداف أو وقف الخسارة.',
+                      benefit: 'يتحكم في تفعيل المراقبة التلقائية للصفقات في الخلفية.',
+                      howToUse: 'اتركه مفعلاً دائماً لضمان الإغلاق الآلي عند الأهداف أو وقف الخسارة.',
                       accentColor: QuantTheme.emerald,
                       child: Switch(
                         value: _guardEnabled,
@@ -367,6 +373,10 @@ class PositionGuardPanelState extends State<PositionGuardPanel> {
                                 fontWeight: FontWeight.w800,
                                 fontSize: 11.5,
                               ),
+                            ),
+                            TextButton(
+                              onPressed: () => _showCloseEvidence(log),
+                              child: const Text('تفاصيل الإغلاق'),
                             ),
                           ],
                         ),

@@ -14,6 +14,9 @@ Future<void> showBuyConfirmationDialog({
   required SpotSignal signal,
   required VoidCallback onOrderSuccess,
 }) async {
+  final presentedEntryContext = signal.captureEntryContext();
+  final pendingZone =
+      presentedEntryContext['advisory_action'] == 'BUY_ZONE_READY';
   final amountController = TextEditingController(text: '100.0');
   double selectedRiskPct = 1.5;
   double? availableUsdt;
@@ -57,7 +60,7 @@ Future<void> showBuyConfirmationDialog({
 
   bool initialized = false;
 
-  await showDialog<void>(
+  final route = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) {
@@ -122,10 +125,8 @@ Future<void> showBuyConfirmationDialog({
                     children: [
                       InfoExplainBox(
                         title: 'ملخص مستويات الصفقة (${signal.symbol})',
-                        benefit:
-                            'يعرض سعر الدخول المرجعي، حد وقف الخسارة لحماية رأس المال، والهدف الأول لجني الأرباح.',
-                        howToUse:
-                            'تأكد من أن المسافة إلى الهدف TP1 أكبر من المسافة إلى وقف الخسارة SL قبل الشراء.',
+                        benefit: 'يعرض سعر الدخول المرجعي، حد وقف الخسارة لحماية رأس المال، والهدف الأول لجني الأرباح.',
+                        howToUse: 'تأكد من أن المسافة إلى الهدف TP1 أكبر من المسافة إلى وقف الخسارة SL قبل الشراء.',
                         accentColor: QuantTheme.cyan,
                         showHelpIcon: true,
                         child: Container(
@@ -165,10 +166,8 @@ Future<void> showBuyConfirmationDialog({
                       const SizedBox(height: 12),
                       InfoExplainBox(
                         title: 'حاسبة حجم المركز الذكية (Position Sizing)',
-                        benefit:
-                            'تحسب لك المبلغ المناسب للشراء بحيث إذا ضرب السعر وقف الخسارة لا تخسر إلا النسبة المحددة فقط من محفظتك.',
-                        howToUse:
-                            'للمبتدئين: اختر نسبة مخاطرة بين 1.0% و 1.5% لحماية حسابك من التقلبات الحادة.',
+                        benefit: 'تحسب لك المبلغ المناسب للشراء بحيث إذا ضرب السعر وقف الخسارة لا تخسر إلا النسبة المحددة فقط من محفظتك.',
+                        howToUse: 'للمبتدئين: اختر نسبة مخاطرة بين 1.0% و 1.5% لحماية حسابك من التقلبات الحادة.',
                         accentColor: QuantTheme.cyan,
                         showHelpIcon: true,
                         child: Container(
@@ -289,10 +288,8 @@ Future<void> showBuyConfirmationDialog({
                       const SizedBox(height: 12),
                       InfoExplainBox(
                         title: 'مبلغ الشراء الفعلي (USDT)',
-                        benefit:
-                            'المبلغ الإجمالي بالدولار الرقمي الذي سيتم شراء العملة به الآن.',
-                        howToUse:
-                            'يُملأ تلقائياً من الحاسبة أعلاه، ويمكنك تعديله يدوياً بما لا يتجاوز رصيدك المتاح.',
+                        benefit: 'المبلغ الإجمالي بالدولار الرقمي الذي سيتم شراء العملة به الآن.',
+                        howToUse: 'يُملأ تلقائياً من الحاسبة أعلاه، ويمكنك تعديله يدوياً بما لا يتجاوز رصيدك المتاح.',
                         accentColor: QuantTheme.amber,
                         child: TextField(
                           controller: amountController,
@@ -330,75 +327,76 @@ Future<void> showBuyConfirmationDialog({
                           borderRadius: BorderRadius.circular(11),
                           border: Border.all(color: QuantTheme.line),
                         ),
-                        child: Column(
-                          children: [
-                            InfoExplainBox(
-                              title: 'تأمين نقطة الدخول (Break-Even)',
-                              benefit:
-                                  'عندما يرتفع السعر ويحقق نصف المسافة نحو الهدف TP1، يرفع النظام وقف الخسارة تلقائياً إلى سعر شرائك.',
-                              howToUse:
-                                  'يُوصى بإبقائه مفعلاً حتى لا تتحول الصفقة الرابحة إلى خسارة إذا تراجع السوق فجأة.',
-                              accentColor: QuantTheme.emerald,
-                              child: CheckboxListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                activeColor: QuantTheme.emerald,
-                                checkColor: QuantTheme.background,
-                                title: const Text(
-                                  'تفعيل تأمين نقطة الدخول تلقائياً (Break-Even)',
-                                  style: TextStyle(
-                                    color: QuantTheme.textPrimary,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: Column(
+                            children: [
+                              InfoExplainBox(
+                                title: 'تأمين نقطة الدخول (Break-Even)',
+                                benefit: 'عندما يرتفع السعر ويحقق نصف المسافة نحو الهدف TP1، يرفع النظام وقف الخسارة تلقائياً إلى سعر شرائك.',
+                                howToUse: 'يُوصى بإبقائه مفعلاً حتى لا تتحول الصفقة الرابحة إلى خسارة إذا تراجع السوق فجأة.',
+                                accentColor: QuantTheme.emerald,
+                                child: CheckboxListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  activeColor: QuantTheme.emerald,
+                                  checkColor: QuantTheme.background,
+                                  title: const Text(
+                                    'تفعيل تأمين نقطة الدخول تلقائياً (Break-Even)',
+                                    style: TextStyle(
+                                      color: QuantTheme.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
                                   ),
-                                ),
-                                subtitle: const Text(
-                                  'ينقل SL إلى سعر الدخول عند بلوغ 50% من الهدف TP1',
-                                  style: TextStyle(
-                                    color: QuantTheme.muted,
-                                    fontSize: 11,
+                                  subtitle: const Text(
+                                    'ينقل SL إلى سعر الدخول عند بلوغ 50% من الهدف TP1',
+                                    style: TextStyle(
+                                      color: QuantTheme.muted,
+                                      fontSize: 11,
+                                    ),
                                   ),
-                                ),
-                                value: enableBreakEven,
-                                onChanged: (v) =>
-                                    setState(() => enableBreakEven = v ?? true),
-                              ),
-                            ),
-                            const Divider(height: 8),
-                            InfoExplainBox(
-                              title: 'الوقف المتحرك الذكي (Trailing Stop)',
-                              benefit:
-                                  'يرفع مستوى الحماية تدريجياً خلف السعر كلما واصل الصعود، ويبيع تلقائياً إذا هبط السعر بنسبة ${trailingPct.toStringAsFixed(1)}% من أعلى قمة وصلها.',
-                              howToUse:
-                                  'يساعدك على اقتناص أكبر قدر ممكن من الموجة الصاعدة دون الحاجة لمراقبة الشاشة.',
-                              accentColor: QuantTheme.violet,
-                              child: CheckboxListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                activeColor: QuantTheme.emerald,
-                                checkColor: QuantTheme.background,
-                                title: Text(
-                                  'تفعيل الوقف المتحرك (Trailing Stop ${trailingPct.toStringAsFixed(1)}%)',
-                                  style: const TextStyle(
-                                    color: QuantTheme.textPrimary,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
+                                  value: enableBreakEven,
+                                  onChanged: (v) => setState(
+                                    () => enableBreakEven = v ?? true,
                                   ),
-                                ),
-                                subtitle: const Text(
-                                  'يلاحق القمم الصاعدة ويغلق الصفقة آلياً لحماية الأرباح',
-                                  style: TextStyle(
-                                    color: QuantTheme.muted,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                                value: enableTrailingStop,
-                                onChanged: (v) => setState(
-                                  () => enableTrailingStop = v ?? true,
                                 ),
                               ),
-                            ),
-                          ],
+                              const Divider(height: 8),
+                              InfoExplainBox(
+                                title: 'الوقف المتحرك الذكي (Trailing Stop)',
+                                benefit:
+                                    'يرفع مستوى الحماية تدريجياً خلف السعر كلما واصل الصعود، ويبيع تلقائياً إذا هبط السعر بنسبة ${trailingPct.toStringAsFixed(1)}% من أعلى قمة وصلها.',
+                                howToUse: 'يساعدك على اقتناص أكبر قدر ممكن من الموجة الصاعدة دون الحاجة لمراقبة الشاشة.',
+                                accentColor: QuantTheme.violet,
+                                child: CheckboxListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  activeColor: QuantTheme.emerald,
+                                  checkColor: QuantTheme.background,
+                                  title: Text(
+                                    'تفعيل الوقف المتحرك (Trailing Stop ${trailingPct.toStringAsFixed(1)}%)',
+                                    style: const TextStyle(
+                                      color: QuantTheme.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  subtitle: const Text(
+                                    'يلاحق القمم الصاعدة ويغلق الصفقة آلياً لحماية الأرباح',
+                                    style: TextStyle(
+                                      color: QuantTheme.muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  value: enableTrailingStop,
+                                  onChanged: (v) => setState(
+                                    () => enableTrailingStop = v ?? true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       if (errorMsg != null) ...[
@@ -468,11 +466,14 @@ Future<void> showBuyConfirmationDialog({
                             errorMsg = null;
                           });
 
+                          var orderFilled = false;
                           try {
                             final buyRes = await api.executeBuy(
                               symbol: signal.symbol,
                               usdtAmount: amount,
+                              entryContext: presentedEntryContext,
                             );
+                            orderFilled = true;
 
                             if (enableBreakEven || enableTrailingStop) {
                               final filledQty =
@@ -488,6 +489,11 @@ Future<void> showBuyConfirmationDialog({
 
                               if (filledQty > 0 && execPrice > 0) {
                                 await api.registerGuardedPosition(
+                                  entryAuditId: buyRes['entry_audit_id']
+                                      ?.toString(),
+                                  orderId: buyRes['entry_audit_id'] != null
+                                      ? buyRes['order_id']?.toString()
+                                      : null,
                                   symbol: signal.symbol,
                                   timeframe: signal.timeframe,
                                   strategyRevision: signal.strategyRevision,
@@ -523,7 +529,7 @@ Future<void> showBuyConfirmationDialog({
                                       const SizedBox(width: 9),
                                       Expanded(
                                         child: Text(
-                                          'تم تنفيذ شراء ${signal.symbol} بمبلغ ${amount.toStringAsFixed(2)} USDT وتفعيل الحماية الآلية.',
+                                          'تم تنفيذ شراء ${signal.symbol} بمبلغ ${amount.toStringAsFixed(2)} USDT.${enableBreakEven || enableTrailingStop ? " تم تسجيل الحماية الآلية." : " لم تُفعّل الحماية الآلية."}',
                                           style: const TextStyle(
                                             color: QuantTheme.textPrimary,
                                             fontWeight: FontWeight.w600,
@@ -536,6 +542,20 @@ Future<void> showBuyConfirmationDialog({
                               );
                             }
                           } catch (e) {
+                            if (orderFilled) {
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              onOrderSuccess();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'تم تنفيذ الشراء، وتعذر إكمال تأكيد الحماية. راجع المركز قبل أي محاولة جديدة.',
+                                    ),
+                                  ),
+                                );
+                              }
+                              return;
+                            }
                             setState(() {
                               isSubmitting = false;
                               errorMsg = e.toString().replaceFirst(
@@ -554,9 +574,16 @@ Future<void> showBuyConfirmationDialog({
                             color: QuantTheme.background,
                           ),
                         )
-                      : const Icon(Icons.check_circle_outline_rounded, size: 18),
+                      : const Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 18,
+                        ),
                   label: Text(
-                    isSubmitting ? 'جاري التنفيذ...' : 'تأكيد الشراء الفوري',
+                    isSubmitting
+                        ? 'جاري التنفيذ...'
+                        : pendingZone
+                        ? 'تأكيد شراء يدوي قبل التأكيد'
+                        : 'تأكيد الشراء الفوري',
                   ),
                 ),
               ],
@@ -566,6 +593,8 @@ Future<void> showBuyConfirmationDialog({
       );
     },
   );
+  await Navigator.of(context, rootNavigator: true).push(route);
+  await route.completed;
   amountController.dispose();
 }
 

@@ -87,6 +87,7 @@ class GuardPortfolioSummary {
 }
 
 class GuardedPosition {
+  final String lifecycleState;
   final String symbol;
   final String? timeframe;
   final int strategyRevision;
@@ -137,6 +138,7 @@ class GuardedPosition {
   final String updatedAt;
 
   const GuardedPosition({
+    this.lifecycleState = 'ACTIVE',
     required this.symbol,
     required this.timeframe,
     required this.strategyRevision,
@@ -211,6 +213,7 @@ class GuardedPosition {
         _finite(json[key]) ?? fallback;
 
     return GuardedPosition(
+      lifecycleState: json['status']?.toString() ?? 'ACTIVE',
       symbol: (json['symbol'] ?? '').toString(),
       timeframe: json['timeframe']?.toString(),
       strategyRevision: _asInt(json['strategy_revision']),
@@ -283,7 +286,9 @@ class GuardedPosition {
       ),
       maxRunupPct: metric(
         'max_runup_pct',
-        entry > 0 && highest != null ? (highest - entry) / entry * _percent : null,
+        entry > 0 && highest != null
+            ? (highest - entry) / entry * _percent
+            : null,
       ),
       maxDrawdownPct: _finite(json['max_drawdown_pct']),
       drawdownFromPeakPct: metric(
@@ -308,6 +313,7 @@ class GuardedPosition {
 }
 
 class GuardExecutionLog {
+  final Map<String, dynamic> evidence;
   final String symbol;
   final String reason;
   final double exitPrice;
@@ -318,6 +324,7 @@ class GuardExecutionLog {
   final String time;
 
   const GuardExecutionLog({
+    this.evidence = const {},
     required this.symbol,
     required this.reason,
     required this.exitPrice,
@@ -333,6 +340,7 @@ class GuardExecutionLog {
     final exit = _asDouble(json['exit_price']);
     final qty = _positive(json['quantity']) ?? 0;
     return GuardExecutionLog(
+      evidence: Map<String, dynamic>.unmodifiable(json),
       symbol: (json['symbol'] ?? '').toString(),
       reason: (json['reason'] ?? '').toString(),
       exitPrice: exit,
@@ -423,4 +431,3 @@ class PositionGuardStatus {
     );
   }
 }
-

@@ -13,6 +13,7 @@ class SpotSignal {
   final double? aiConfidencePct;
   final List<String> reasons;
   final int strategyRevision;
+  final Map<String, dynamic>? entryContext;
 
   SpotSignal({
     required this.symbol,
@@ -29,7 +30,38 @@ class SpotSignal {
     this.aiConfidencePct,
     required this.reasons,
     this.strategyRevision = 0,
+    this.entryContext,
   });
+
+  Map<String, dynamic> captureEntryContext() {
+    dynamic freeze(dynamic value) {
+      if (value is Map) {
+        return Map<String, dynamic>.unmodifiable(
+          value.map((key, item) => MapEntry(key.toString(), freeze(item))),
+        );
+      }
+      if (value is List) return List<dynamic>.unmodifiable(value.map(freeze));
+      return value;
+    }
+
+    return freeze({
+      'schema_version': 1,
+      'source': 'client_signal',
+      'recommendation_action': null,
+      'recommendation_headline': null,
+      'ai_confidence_pct': aiConfidencePct,
+      'applied_threshold_pct': null,
+      'mtf_confirmation': null,
+      'decision_at': null,
+      'reference_entry': entryPrice > 0 ? entryPrice : null,
+      'stop_loss': stopLoss > 0 ? stopLoss : null,
+      'take_profit_1': takeProfit1 > 0 ? takeProfit1 : null,
+      'take_profit_2': takeProfit2 > 0 ? takeProfit2 : null,
+      ...?entryContext,
+      'symbol': symbol,
+      'timeframe': timeframe,
+    }) as Map<String, dynamic>;
+  }
 
   factory SpotSignal.fromJson(Map<String, dynamic> json) {
     final entry = (json['entry_price'] as num).toDouble();
@@ -37,16 +69,17 @@ class SpotSignal {
     final tp1 = (json['take_profit_1'] as num).toDouble();
     final tp2 = (json['take_profit_2'] as num).toDouble();
 
-    final calculatedRisk =
-        json['risk_pct'] != null
-            ? (json['risk_pct'] as num).toDouble()
-            : ((entry - sl) / entry) * 100.0;
-    final calculatedReward =
-        json['reward_pct'] != null
-            ? (json['reward_pct'] as num).toDouble()
-            : ((tp1 - entry) / entry) * 100.0;
+    final calculatedRisk = json['risk_pct'] != null
+        ? (json['risk_pct'] as num).toDouble()
+        : ((entry - sl) / entry) * 100.0;
+    final calculatedReward = json['reward_pct'] != null
+        ? (json['reward_pct'] as num).toDouble()
+        : ((tp1 - entry) / entry) * 100.0;
 
     return SpotSignal(
+      entryContext: json['entry_context'] is Map
+          ? Map<String, dynamic>.from(json['entry_context'])
+          : null,
       symbol: json['symbol'] as String,
       strategyRevision: (json['strategy_revision'] as num?)?.toInt() ?? 0,
       timeframe: json['timeframe'] as String,
@@ -59,14 +92,12 @@ class SpotSignal {
       rewardPct: calculatedReward,
       rsi14: (json['rsi_14'] as num).toDouble(),
       volumeRatio: (json['volume_ratio'] as num).toDouble(),
-      aiConfidencePct:
-          json['ai_confidence_pct'] != null
-              ? (json['ai_confidence_pct'] as num).toDouble()
-              : null,
-      reasons:
-          (json['reasons'] as List<dynamic>? ?? [])
-              .map((e) => e.toString())
-              .toList(),
+      aiConfidencePct: json['ai_confidence_pct'] != null
+          ? (json['ai_confidence_pct'] as num).toDouble()
+          : null,
+      reasons: (json['reasons'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 }

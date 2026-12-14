@@ -9,6 +9,9 @@ class ExecutedTradeRecord {
   final double? realizedPnlUsdt;
   final double? realizedPnlPct;
   final String timestampUtc;
+  final String? entryAuditId;
+  final String? entryAuditStatus;
+  final Map<String, dynamic>? entryAudit;
 
   ExecutedTradeRecord({
     required this.id,
@@ -21,6 +24,9 @@ class ExecutedTradeRecord {
     required this.realizedPnlUsdt,
     required this.realizedPnlPct,
     required this.timestampUtc,
+    this.entryAuditId,
+    this.entryAuditStatus,
+    this.entryAudit,
   });
 
   factory ExecutedTradeRecord.fromJson(Map<String, dynamic> json) {
@@ -35,6 +41,19 @@ class ExecutedTradeRecord {
       realizedPnlUsdt: (json['realized_pnl_usdt'] as num?)?.toDouble(),
       realizedPnlPct: (json['realized_pnl_pct'] as num?)?.toDouble(),
       timestampUtc: json['timestamp_utc'] as String,
+      entryAuditId:
+          json['entry_audit_id']?.toString() ??
+          (json['entry_audit'] is Map
+              ? json['entry_audit']['id']?.toString()
+              : null),
+      entryAuditStatus:
+          json['entry_audit_status']?.toString() ??
+          (json['entry_audit'] is Map
+              ? json['entry_audit']['status']?.toString()
+              : null),
+      entryAudit: json['entry_audit'] is Map
+          ? Map<String, dynamic>.from(json['entry_audit'])
+          : null,
     );
   }
 }
@@ -63,9 +82,13 @@ class TradeLedgerSummary {
       closedTrades: (json['closed_trades'] as num?)?.toInt() ?? 0,
       winningTrades: (json['winning_trades'] as num?)?.toInt() ?? 0,
       winRatePct: (json['win_rate_pct'] as num?)?.toDouble() ?? 0.0,
-      totalRealizedPnlUsdt: (json['total_realized_pnl_usdt'] as num?)?.toDouble() ?? 0.0,
+      totalRealizedPnlUsdt:
+          (json['total_realized_pnl_usdt'] as num?)?.toDouble() ?? 0.0,
       trades: rawTrades
-          .map((item) => ExecutedTradeRecord.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) =>
+                ExecutedTradeRecord.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
     );
   }

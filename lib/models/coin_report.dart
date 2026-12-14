@@ -63,12 +63,12 @@ class CoinBacktestSummary {
   factory CoinBacktestSummary.fromJson(Map<String, dynamic> json) {
     return CoinBacktestSummary(
       totalTrades: (json['total_trades'] ?? 0) is int
-          ? json['total_trades']
+          ? (json['total_trades'] ?? 0)
           : int.tryParse(json['total_trades'].toString()) ?? 0,
       winRate: _toDouble(json['win_rate']),
       netPnlPct: _toDouble(json['net_pnl_pct']),
       filteredTops: (json['filtered_tops'] ?? 0) is int
-          ? json['filtered_tops']
+          ? (json['filtered_tops'] ?? 0)
           : int.tryParse(json['filtered_tops'].toString()) ?? 0,
     );
   }
@@ -139,10 +139,10 @@ class MtfConsensusData {
       overallBias: (json['overall_bias'] ?? 'MIXED').toString(),
       summaryAr: (json['summary_ar'] ?? 'تباين بين الفريمات').toString(),
       bullishFrames: (json['bullish_frames'] ?? 0) is int
-          ? json['bullish_frames']
+          ? (json['bullish_frames'] ?? 0)
           : int.tryParse(json['bullish_frames'].toString()) ?? 0,
       bearishFrames: (json['bearish_frames'] ?? 0) is int
-          ? json['bearish_frames']
+          ? (json['bearish_frames'] ?? 0)
           : int.tryParse(json['bearish_frames'].toString()) ?? 0,
       frames: parsedFrames,
     );
@@ -241,16 +241,21 @@ class TradeAdvisoryData {
     return TradeAdvisoryData(
       action: (json['action'] ?? 'WAIT_WATCH').toString(),
       shortLabel: (json['short_label'] ?? 'انتظار ومراقبة').toString(),
-      chartMarkerLabel: (json['chart_marker_label'] ?? '★ نقطة مراقبة').toString(),
-      headline: (json['headline'] ?? 'جاري تحليل حركة السعر لتحديد أفضل نقطة دخول أو خروج...').toString(),
+      chartMarkerLabel: (json['chart_marker_label'] ?? '★ نقطة مراقبة')
+          .toString(),
+      headline:
+          (json['headline'] ??
+                  'جاري تحليل حركة السعر لتحديد أفضل نقطة دخول أو خروج...')
+              .toString(),
       rationale: (json['rationale'] ?? '').toString(),
       targetPrice: _toDouble(json['target_price']),
       invalidationPrice: _toDouble(json['invalidation_price']),
       confidencePct: _toDouble(json['confidence_pct'], fallback: 50.0),
       continuityStatus: (json['continuity_status'] ?? 'NEW').toString(),
-      continuityLabel: (json['continuity_label'] ?? 'تحليل لحظي نشط').toString(),
+      continuityLabel: (json['continuity_label'] ?? 'تحليل لحظي نشط')
+          .toString(),
       confirmTicks: (json['confirm_ticks'] ?? 1) is int
-          ? json['confirm_ticks']
+          ? (json['confirm_ticks'] ?? 1)
           : int.tryParse(json['confirm_ticks'].toString()) ?? 1,
       updatedAt: (json['updated_at'] ?? '').toString(),
     );
@@ -266,6 +271,13 @@ class CoinInspectionReport {
   final double aiThreshold;
   final bool modelLoaded;
   final int strategyRevision;
+  final String? decisionAt;
+  final String? responseAt;
+  final double? reportedAiConfidence;
+  final double? reportedAiThreshold;
+  final String? reportedSignal;
+  final Map<String, dynamic>? reportedAdvisory;
+  final Map<String, dynamic>? reportedMtfConfirmation;
   final double entryPrice;
   final double stopLoss;
   final double takeProfit1;
@@ -287,6 +299,13 @@ class CoinInspectionReport {
     required this.aiThreshold,
     required this.modelLoaded,
     this.strategyRevision = 0,
+    this.decisionAt,
+    this.responseAt,
+    this.reportedAiConfidence,
+    this.reportedAiThreshold,
+    this.reportedSignal,
+    this.reportedAdvisory,
+    this.reportedMtfConfirmation,
     required this.entryPrice,
     required this.stopLoss,
     required this.takeProfit1,
@@ -321,7 +340,9 @@ class CoinInspectionReport {
     if (json['candles'] is List) {
       for (final item in json['candles']) {
         if (item is Map) {
-          parsedCandles.add(CandlePoint.fromJson(Map<String, dynamic>.from(item)));
+          parsedCandles.add(
+            CandlePoint.fromJson(Map<String, dynamic>.from(item)),
+          );
         }
       }
     }
@@ -342,6 +363,15 @@ class CoinInspectionReport {
       aiConfidence: _toDouble(json['ai_confidence']),
       aiThreshold: _toDouble(json['ai_threshold'], fallback: 62.0),
       modelLoaded: json['model_loaded'] == true,
+      reportedAiConfidence: (json['ai_confidence'] as num?)?.toDouble(),
+      reportedAiThreshold: (json['ai_threshold'] as num?)?.toDouble(),
+      reportedSignal: json['signal']?.toString(),
+      reportedAdvisory: json['trade_advisory'] is Map ? advisoryMap : null,
+      reportedMtfConfirmation: filtersMap['mtf_consensus'] is Map
+          ? mtfRaw
+          : null,
+      decisionAt: json['decision_at']?.toString(),
+      responseAt: json['response_at']?.toString(),
       strategyRevision: (json['strategy_revision'] as num?)?.toInt() ?? 0,
       entryPrice: _toDouble(json['entry_price']),
       stopLoss: _toDouble(json['stop_loss']),

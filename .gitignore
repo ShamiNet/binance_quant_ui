@@ -32,6 +32,10 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/outputs/Windows-guard-r11/
+/outputs/Windows-guard-r11.zip
+/outputs/Windows-defaults-r12/
+/outputs/Windows-defaults-r12.zip
 
 # Symbolication related
 app.*.symbols
@@ -49,3 +53,12 @@ app.*.map.json
 
 # Per-user encrypted runtime credentials
 .quant-client-token.dpapi
+*.dpapi
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+/work/
+/outputs/
+/PROJECT-STATE.md

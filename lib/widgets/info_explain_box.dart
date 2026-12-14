@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/assistant_focus.dart';
 
 /// وحدة تحكم مركزية في إظهار مستطيلات الشرح:
 /// تفعّل الشرح عند الضغط المطول على مفتاح Ctrl أو عند تشغيل مفتاح (وضع الشرح) في رأس الصفحة.
@@ -69,7 +70,18 @@ class _InfoExplainBoxState extends State<InfoExplainBox> {
           return widget.child;
         }
 
-        return Tooltip(
+        return MouseRegion(
+          onEnter: (_) {
+            AssistantFocus.title = widget.title;
+            AssistantFocus.help = '${widget.benefit}\n${widget.howToUse}';
+          },
+          onExit: (_) {
+            if (AssistantFocus.title == widget.title) {
+              AssistantFocus.title = '';
+              AssistantFocus.help = '';
+            }
+          },
+          child: Tooltip(
           waitDuration: const Duration(milliseconds: 120),
           showDuration: const Duration(seconds: 15),
           padding: const EdgeInsets.all(14),
@@ -168,6 +180,7 @@ class _InfoExplainBoxState extends State<InfoExplainBox> {
                   ],
                 )
               : widget.child,
+          ),
         );
       },
     );

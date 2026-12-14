@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../models/coin_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
@@ -9,17 +11,68 @@ import '../models/backtest_result.dart';
 import 'authenticated_client.dart';
 import 'api_credentials.dart';
 
+class AssistantApiException implements Exception {
+  final String message;
+  const AssistantApiException(this.message);
+  @override
+  String toString() => message;
+}
 
 class QuantApiService {
   final String baseUrl;
 
   final http.Client _client;
   QuantApiService({String? baseUrl, http.Client? client})
-      : baseUrl = baseUrl ?? ApiCredentials.baseUrl,
-        _client = AuthenticatedClient(client);
+    : baseUrl = baseUrl ?? ApiCredentials.baseUrl,
+      _client = AuthenticatedClient(client);
 
   void close() => _client.close();
 
+  Future<Map<String, dynamic>> assistantRequest(String action, {Map<String, dynamic>? body}) async {
+    final uri = Uri.parse('$baseUrl/assistant/$action');
+    final response = await (body == null ? _client.get(uri) : _client.post(uri,
+      headers: {'Content-Type': 'application/json'}, body: jsonEncode(body)))
+      .timeout(const Duration(seconds: 95));
+    if (response.statusCode != 2 * 10 * 10) {
+      if (response.statusCode == 404) throw const AssistantApiException('حدّث الخلفية لتفعيل المساعد.');
+      String message = 'تعذر الاتصال بالمساعد. تحقق من الاتصال وحاول مجددًا.';
+      try {
+        final payload = jsonDecode(response.body) as Map<String, dynamic>;
+        if (payload['detail'] is String) message = payload['detail'] as String;
+      } catch (_) {}
+      throw AssistantApiException(message);
+    }
+    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+  }
+
+  Future<Map<String, dynamic>> paperTrial({
+    Map<String, dynamic>? settings,
+  }) async {
+    final uri = Uri.parse(
+      '$baseUrl/paper-trial/${settings == null ? 'status' : 'settings'}',
+    );
+    final response =
+        await (settings == null
+                ? _client.get(uri)
+                : _client.post(
+                    uri,
+                    headers: {'Content-Type': 'application/json'},
+                    body: jsonEncode(settings),
+                  ))
+            .timeout(const Duration(seconds: 45));
+    if (response.statusCode != 2 * 1e2) {
+      if (response.statusCode == 409) {
+        final payload = jsonDecode(response.body) as Map<String, dynamic>;
+        throw Exception(payload['detail'] ?? 'تعذر تطبيق إعدادات التجربة.');
+      }
+      throw Exception(
+        response.statusCode == 404
+            ? 'تحتاج الخلفية إلى تحديث لتفعيل تجربة المحاكاة.'
+            : 'تعذر تحديث التجربة. تحقق من الاتصال ومن عدم وجود صفقة مفتوحة عند إيقاف المتابعة.',
+      );
+    }
+    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+  }
 
   Future<bool> checkHealth() async {
     try {
@@ -53,16 +106,15 @@ class QuantApiService {
         .post(
           Uri.parse('$baseUrl/ai/train'),
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'timeframe': timeframe,
-            'limit': limit,
-          }),
+          body: jsonEncode({'timeframe': timeframe, 'limit': limit}),
         )
         .timeout(const Duration(seconds: 10));
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'ظپط´ظ„ ط¨ط¯ط، طھط¯ط±ظٹط¨ ط§ظ„ظ†ظ…ظˆط°ط¬');
+      throw Exception(
+        data['detail'] ?? 'ظپط´ظ„ ط¨ط¯ط، طھط¯ط±ظٹط¨ ط§ظ„ظ†ظ…ظˆط°ط¬',
+      );
     }
     return data;
   }
@@ -122,7 +174,9 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھط´ط؛ظٹظ„ ط§ظ„ظ…ط§ط³ط­ ط§ظ„ظپظˆط±ظٹ');
+      throw Exception(
+        data['detail'] ?? 'ظپط´ظ„ طھط´ط؛ظٹظ„ ط§ظ„ظ…ط§ط³ط­ ط§ظ„ظپظˆط±ظٹ',
+      );
     }
 
     final rawList = (data['signals'] as List<dynamic>?) ?? [];
@@ -133,8 +187,8 @@ class QuantApiService {
     return {
       'signals': signals,
       'ai_model_loaded': data['ai_model_loaded'] == true,
-      'applied_threshold_pct':
-          (data['applied_threshold_pct'] as num?)?.toDouble(),
+      'applied_threshold_pct': (data['applied_threshold_pct'] as num?)
+          ?.toDouble(),
     };
   }
 
@@ -178,7 +232,9 @@ class QuantApiService {
         .timeout(const Duration(seconds: 10));
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'طھط¹ط°ط± ط¬ظ„ط¨ ط³ط¬ظ„ ط§ظ„طµظپظ‚ط§طھ');
+      throw Exception(
+        data['detail'] ?? 'طھط¹ط°ط± ط¬ظ„ط¨ ط³ط¬ظ„ ط§ظ„طµظپظ‚ط§طھ',
+      );
     }
     return TradeLedgerSummary.fromJson(data);
   }
@@ -186,6 +242,7 @@ class QuantApiService {
   Future<dynamic> executeBuy({
     required String symbol,
     required double usdtAmount,
+    Map<String, dynamic>? entryContext,
   }) async {
     final response = await _client
         .post(
@@ -194,6 +251,7 @@ class QuantApiService {
           body: jsonEncode({
             'symbol': symbol,
             'usdt_amount': usdtAmount,
+            'entry_context': ?entryContext,
             'confirmed': true,
           }),
         )
@@ -201,7 +259,9 @@ class QuantApiService {
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھظ†ظپظٹط° ط£ظ…ط± ط§ظ„ط´ط±ط§ط،');
+      throw Exception(
+        data['detail'] ?? 'ظپط´ظ„ طھظ†ظپظٹط° ط£ظ…ط± ط§ظ„ط´ط±ط§ط،',
+      );
     }
     return data;
   }
@@ -277,6 +337,8 @@ class QuantApiService {
     double trailingStopPct = 1.2,
     String? timeframe,
     int strategyRevision = 0,
+    String? entryAuditId,
+    String? orderId,
   }) async {
     final response = await _client
         .post(
@@ -294,13 +356,17 @@ class QuantApiService {
             'trailing_stop_pct': trailingStopPct,
             'timeframe': timeframe,
             'strategy_revision': strategyRevision,
+            'entry_audit_id': ?entryAuditId,
+            'order_id': ?orderId,
           }),
         )
         .timeout(const Duration(seconds: 10));
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھط³ط¬ظٹظ„ ط§ظ„طµظپظ‚ط© ظپظٹ ط§ظ„ظ…ط±ط§ظ‚ط¨');
+      throw Exception(
+        data['detail'] ?? 'ظپط´ظ„ طھط³ط¬ظٹظ„ ط§ظ„طµظپظ‚ط© ظپظٹ ط§ظ„ظ…ط±ط§ظ‚ط¨',
+      );
     }
     return data;
   }
@@ -326,7 +392,6 @@ class QuantApiService {
     }
     return enabled;
   }
-
 
   Future<PortfolioBacktestResult> runPortfolioBacktest({
     required List<String> symbols,
@@ -394,17 +459,27 @@ class QuantApiService {
         .toList();
   }
 
-  Future<Map<String, dynamic>> runWalkForward({required String symbol,
-      required String timeframe, int candles = 1555}) async {
-    final response = await _client.post(Uri.parse('$baseUrl/backtest/walk-forward'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'symbol': symbol, 'timeframe': timeframe, 'candles': candles}),
-    ).timeout(const Duration(seconds: 125));
-    final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  Future<Map<String, dynamic>> runWalkForward({
+    required String symbol,
+    required String timeframe,
+    int candles = 1555,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/backtest/walk-forward'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'symbol': symbol,
+            'timeframe': timeframe,
+            'candles': candles,
+          }),
+        )
+        .timeout(const Duration(seconds: 125));
+    final data =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     if ((response.statusCode ~/ 10) != 20) {
       throw Exception(data['detail'] ?? 'تعذر التحقق الزمني.');
     }
     return data;
   }
-
 }

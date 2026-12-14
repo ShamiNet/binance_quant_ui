@@ -9,8 +9,11 @@ import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
 import '../quant_theme.dart';
 import '../services/quant_api_service.dart';
+import '../services/chart_defaults.dart';
+import '../widgets/inspection/chart_defaults_dialog.dart';
 import '../widgets/api_access_button.dart';
 import '../widgets/auto_training_panel.dart';
+import '../widgets/learning_assistant.dart';
 import '../widgets/backtest_tab_view.dart';
 import '../widgets/coin_inspection_tab_view.dart';
 import '../widgets/dashboard/dashboard_app_bar_widgets.dart';
@@ -18,10 +21,12 @@ import '../widgets/dashboard/scanner_control_bar.dart';
 import '../widgets/info_explain_box.dart';
 import '../widgets/order_dialogs.dart';
 import '../widgets/portfolio_tab_view.dart';
+import '../widgets/paper_trial_panel.dart';
 import '../widgets/signals_tab_view.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final ChartDefaultsStore? defaultsStore;
+  const DashboardScreen({super.key, this.defaultsStore});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -29,6 +34,8 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final QuantApiService _api = QuantApiService();
+  late final ChartDefaultsStore _defaultsStore;
+  ChartDefaults _startupDefaults = const ChartDefaults();
 
   bool _isServerOnline = false;
   double? _testnetBalance;
@@ -79,7 +86,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     ExplainModeController.ensureInitialized();
-    _initAndStartLiveFeed();
+    _defaultsStore = widget.defaultsStore ?? ChartDefaultsStore();
+    _restoreDefaultsAndStart();
+  }
+
+  Future<void> _restoreDefaultsAndStart() async {
+    final defaults = await _defaultsStore.load();
+    if (!mounted) return;
+    setState(() {
+      _startupDefaults = defaults;
+      _inspectSymbolController.text = defaults.symbol;
+      _selectedTimeframe = defaults.timeframe;
+    });
+    await _initAndStartLiveFeed();
+  }
+
+  Future<void> _editStartupDefaults() async {
+    final saved = await showDialog<ChartDefaults>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) =>
+          ChartDefaultsDialog(initial: _startupDefaults, store: _defaultsStore),
+    );
+    if (!mounted || saved == null) return;
+    setState(() => _startupDefaults = saved);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('حُفظت الإعدادات؛ ستُطبّق عند تشغيل التطبيق مجدداً.'),
+      ),
+    );
   }
 
   Future<void> _initAndStartLiveFeed() async {
@@ -139,10 +174,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _onOrderCompleted() async {
-    await Future.wait([
-      _loadPortfolio(),
-      _runCoinInspection(null, true),
-    ]);
+    await Future.wait([_loadPortfolio(), _runCoinInspection(null, true)]);
   }
 
   Future<void> _syncOptimalThreshold(String timeframe) async {
@@ -244,8 +276,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _trainCurrentTimeframeModel() async {
     if (_selectedTimeframe.endsWith('s')) {
       setState(() {
-        _statusMessage =
-            'اختر فريم 1m أو 15m أو 1h أولاً لتدريب نموذج الذكاء الاصطناعي عليه.';
+        _statusMessage = 'اختر فريم 1m أو 15m أو 1h أولاً لتدريب نموذج الذكاء الاصطناعي عليه.';
       });
       return;
     }
@@ -358,9 +389,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 6,
+        length: 7,
         initialIndex: 0,
         child: Scaffold(
+          floatingActionButton: Builder(
+            builder: (tabContext) => AssistantLauncher(
+              api: _api,
+              contextSnapshot: () {
+                final index = DefaultTabController.of(tabContext).index;
+                const screens = [
+                  'الشارت وتحليل العملة',
+                  'الماسح المباشر',
+                  'المحفظة',
+                  'سجل الإشارات',
+                  'الاختبار الرجعي',
+                  'حالة التدريب',
+                  'تجربة 25 دولار',
+                ];
+                return {
+                  'screen': screens[index],
+                  'symbol': index == 0
+                      ? (_coinReport?.symbol ??
+                            _inspectSymbolController.text.trim())
+                      : '',
+                  'timeframe': index == 6
+                      ? '15m'
+                      : index <= 1
+                      ? _selectedTimeframe
+                      : '',
+                  'captured_at': DateTime.now().toUtc().toIso8601String(),
+                };
+              },
+            ),
+          ),
           backgroundColor: QuantTheme.background,
           appBar: AppBar(
             backgroundColor: QuantTheme.surface,
@@ -457,10 +518,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 8),
               InfoExplainBox(
                 title: 'زر تحديث البيانات الشامل',
-                benefit:
-                    'يعيد فحص الاتصال بالخادم ويحدّث رصيد محفظة Testnet وسجل الإشارات المحفوظة.',
-                howToUse:
-                    'اضغط عليه إذا أعدت تشغيل الخادم الخلفي أو أردت مزامنة رصيدك فوراً.',
+                benefit: 'يعيد فحص الاتصال بالخادم ويحدّث رصيد محفظة Testnet وسجل الإشارات المحفوظة.',
+                howToUse: 'اضغط عليه إذا أعدت تشغيل الخادم الخلفي أو أردت مزامنة رصيدك فوراً.',
                 accentColor: QuantTheme.cyan,
                 child: Container(
                   decoration: BoxDecoration(
@@ -499,9 +558,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     border: Border.all(color: QuantTheme.line),
                   ),
                   child: TabBar(
-                    isScrollable: isCompactScreen,
-                    tabAlignment:
-                        isCompactScreen ? TabAlignment.start : TabAlignment.fill,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
                     dividerColor: Colors.transparent,
                     labelPadding: const EdgeInsets.symmetric(horizontal: 12),
                     tabs: const [
@@ -574,6 +632,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ],
                         ),
                       ),
+                      Tab(
+                        text: 'تجربة 25\$',
+                        icon: Icon(Icons.science_outlined, size: 17),
+                      ),
                     ],
                   ),
                 ),
@@ -592,6 +654,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: TabBarView(
                   children: [
                     CoinInspectionTabView(
+                      onDefaultsPressed: _editStartupDefaults,
                       symbolController: _inspectSymbolController,
                       selectedTimeframe: _selectedTimeframe,
                       isAutoRefresh: _isAutoRefreshCoin,
@@ -643,8 +706,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Expanded(
                           child: SignalsTabView(
                             signals: _liveSignals,
-                            emptyText:
-                                'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
+                            emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
                             onBuyPressed: (sig) => showBuyConfirmationDialog(
                               context: context,
                               api: _api,
@@ -690,6 +752,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     BacktestTabView(apiService: _api),
                     const AutoTrainingTab(),
+                    PaperTrialPanel(api: _api),
                   ],
                 ),
               ),

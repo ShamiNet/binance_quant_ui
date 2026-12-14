@@ -104,9 +104,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                 active: config.showVolumeProfile,
                 color: QuantTheme.amber,
                 onTap: () => onConfigChanged(
-                  config.copyWith(
-                    showVolumeProfile: !config.showVolumeProfile,
-                  ),
+                  config.copyWith(showVolumeProfile: !config.showVolumeProfile),
                 ),
               ),
               _toggleChip(
@@ -526,18 +524,14 @@ class SuperchartTelemetryStrip extends StatelessWidget {
           if (hoveredUserTrades.isNotEmpty)
             for (final t in hoveredUserTrades)
               _pill(
-                '★ ${t.isBuy ? 'شرائي' : 'بيعي'}: ${formatSuperchartPrice(t.price)} (\$${t.usdtAmount.toStringAsFixed(2)})',
+                '★ ${t.isBuy ? 'شراء منفذ' : 'بيع منفذ'}: ${formatSuperchartPrice(t.price)} (\$${t.usdtAmount.toStringAsFixed(2)})',
                 t.isBuy ? QuantTheme.amber : QuantTheme.violet,
               ),
-          _pill(
-            'Vol: ${_fmtVol(candle.volume)}',
-            QuantTheme.textSecondary,
-          ),
+          _pill('Vol: ${_fmtVol(candle.volume)}', QuantTheme.textSecondary),
           if (!volumeProfile.isEmpty)
             InfoExplainBox(
               title: 'نقطة التحكم في السيولة (POC)',
-              benefit:
-                  'السعر الذي شهد أعلى حجم تداول فعلي في النطاق المرئي ويعمل كجذب سعري قوي.',
+              benefit: 'السعر الذي شهد أعلى حجم تداول فعلي في النطاق المرئي ويعمل كجذب سعري قوي.',
               howToUse:
                   'تداول السعر فوق POC يدعم المشترين، وتحته يدعم البائعين.',
               accentColor: QuantTheme.amber,
@@ -548,10 +542,8 @@ class SuperchartTelemetryStrip extends StatelessWidget {
             ),
           InfoExplainBox(
             title: 'مؤشر القوة النسبية RSI (14)',
-            benefit:
-                'يقيس سرعة وحجم تغير السعر لكشف التشبع الشرائي (>70) والبيعي (<30).',
-            howToUse:
-                'القيم بين 48 و 68 مثالية لصعود صحي، وتحت 35 تشير لاقتراب قاع ارتدادي.',
+            benefit: 'يقيس سرعة وحجم تغير السعر لكشف التشبع الشرائي (>70) والبيعي (<30).',
+            howToUse: 'القيم بين 48 و 68 مثالية لصعود صحي، وتحت 35 تشير لاقتراب قاع ارتدادي.',
             accentColor: QuantTheme.cyan,
             child: _pill(
               'RSI: ${candle.rsi.toStringAsFixed(1)}',
@@ -560,15 +552,10 @@ class SuperchartTelemetryStrip extends StatelessWidget {
           ),
           InfoExplainBox(
             title: 'نسبة ثقة الذكاء الاصطناعي (AI %)',
-            benefit:
-                'احتمالية صعود السعر خلال الشموع القادمة وفق نموذج LightGBM المدرب.',
-            howToUse:
-                'كلما تجاوزت النسبة العتبة المحددة مع إجماع الفريمات زادت جودة الصفقة.',
+            benefit: 'احتمالية صعود السعر خلال الشموع القادمة وفق نموذج LightGBM المدرب.',
+            howToUse: 'كلما تجاوزت النسبة العتبة المحددة مع إجماع الفريمات زادت جودة الصفقة.',
             accentColor: aiColor,
-            child: _pill(
-              'ثقة AI: ${aiPct.toStringAsFixed(1)}%',
-              aiColor,
-            ),
+            child: _pill('ثقة AI: ${aiPct.toStringAsFixed(1)}%', aiColor),
           ),
           if (activeTool != ChartDrawingTool.crosshair)
             _pill(
@@ -576,10 +563,7 @@ class SuperchartTelemetryStrip extends StatelessWidget {
               QuantTheme.cyan,
             )
           else ...[
-            _pill(
-              'العرض: $visibleCount / $totalCount شمعة',
-              QuantTheme.muted,
-            ),
+            _pill('العرض: $visibleCount / $totalCount شمعة', QuantTheme.muted),
             _pill(
               isShiftHeld
                   ? 'Shift نشط: اسحب أو حرّك العجلة للشارت'

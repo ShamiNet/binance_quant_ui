@@ -16,6 +16,7 @@ import 'inspection/trade_advisory_banner.dart';
 import 'workspace_heading.dart';
 
 class CoinInspectionTabView extends StatelessWidget {
+  final VoidCallback? onDefaultsPressed;
   final TextEditingController symbolController;
   final String selectedTimeframe;
   final bool isAutoRefresh;
@@ -34,6 +35,7 @@ class CoinInspectionTabView extends StatelessWidget {
   final ValueChanged<SpotSignal> onBuyPressed;
 
   const CoinInspectionTabView({
+    this.onDefaultsPressed,
     super.key,
     required this.symbolController,
     required this.selectedTimeframe,
@@ -68,6 +70,7 @@ class CoinInspectionTabView extends StatelessWidget {
             icon: Icons.candlestick_chart_outlined,
           ),
           InspectionTopControlBar(
+            onDefaultsPressed: onDefaultsPressed,
             symbolController: symbolController,
             selectedTimeframe: selectedTimeframe,
             isAutoRefresh: isAutoRefresh,
@@ -147,10 +150,8 @@ class CoinInspectionTabView extends StatelessWidget {
             InfoExplainBox(
               title:
                   'شارت الشموع والخريطة الحرارية (Candlesticks & AI Heatmap)',
-              benefit:
-                  'يعرض حركة السعر، المتوسطات المتحركة، أماكن صفقاتك المنفّذة (★ شرائي/بيعي)، إشارات القمم والقيعان، وثقة الذكاء الاصطناعي لكل شمعة.',
-              howToUse:
-                  'مرّر مؤشر الماوس فوق أي شمعة لقراءة بياناتها، وراقب رموز صفقاتك المنفّذة وخط النصيحة النجمي.',
+              benefit: 'يعرض حركة السعر، المتوسطات المتحركة، أماكن صفقاتك المنفّذة (★ شرائي/بيعي)، إشارات القمم والقيعان، وثقة الذكاء الاصطناعي لكل شمعة.',
+              howToUse: 'مرّر مؤشر الماوس فوق أي شمعة لقراءة بياناتها، وراقب رموز صفقاتك المنفّذة وخط النصيحة النجمي.',
               accentColor: QuantTheme.amber,
               showHelpIcon: true,
               child: Container(

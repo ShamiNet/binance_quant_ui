@@ -14,13 +14,13 @@ class TradeLedgerTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final trades = ledger?.trades ?? [];
     final realizedPositive = (ledger?.totalRealizedPnlUsdt ?? 0.0) >= 0;
-    final realizedColor =
-        realizedPositive ? QuantTheme.emerald : QuantTheme.crimson;
+    final realizedColor = realizedPositive
+        ? QuantTheme.emerald
+        : QuantTheme.crimson;
 
     return InfoExplainBox(
       title: 'سجل الصفقات المنفذة (Trade Ledger)',
-      benefit:
-          'يوثق كل عملية شراء أو بيع قمت بتنفيذها مع السعر والكمية وصافي الربح أو الخسارة المحققة.',
+      benefit: 'يوثق كل عملية شراء أو بيع قمت بتنفيذها مع السعر والكمية وصافي الربح أو الخسارة المحققة.',
       howToUse: 'راجعه باستمرار لتقييم دقة قراراتك ونسبة صفقاتك الرابحة.',
       accentColor: QuantTheme.cyan,
       showHelpIcon: true,
@@ -161,6 +161,7 @@ class TradeLedgerTable extends StatelessWidget {
                             fontSize: 13,
                           ),
                           columns: const [
+                            DataColumn(label: Text('دليل الدخول')),
                             DataColumn(label: Text('التوقيت (UTC)')),
                             DataColumn(label: Text('العملة')),
                             DataColumn(label: Text('نوع العملية')),
@@ -175,6 +176,33 @@ class TradeLedgerTable extends StatelessWidget {
                                 : QuantTheme.crimson;
                             return DataRow(
                               cells: [
+                                DataCell(
+                                  TextButton(
+                                    onPressed: () => showDialog<void>(
+                                      context: context,
+                                      builder: (context) => AlertDialog(
+                                        title: const Text(
+                                          'دليل الدخول المحفوظ',
+                                        ),
+                                        content: SelectableText(
+                                          'أمر التنفيذ: ${t.orderId}\nتوقيت UTC: ${t.timestampUtc}\nمعرف الدليل: ${t.entryAuditId ?? "غير متاح"}\nالحالة: ${t.entryAuditStatus ?? "لا توجد لقطة تاريخية محفوظة"}\n${t.entryAudit ?? "لا يُستعاض عن الدليل المفقود بالتحليل الحالي."}',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(context),
+                                            child: const Text('إغلاق'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    child: Text(
+                                      t.entryAuditId == null
+                                          ? 'غير متاح'
+                                          : 'عرض الدليل',
+                                    ),
+                                  ),
+                                ),
                                 DataCell(
                                   Text(
                                     t.timestampUtc,

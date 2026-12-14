@@ -178,8 +178,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     final int total = _computedSeries.length;
     if (total <= 10) return;
     final int minVis = math.min(18, total);
-    final int nextVis =
-        (_visibleCount + deltaCandles).clamp(minVis, total).toInt();
+    final int nextVis = (_visibleCount + deltaCandles)
+        .clamp(minVis, total)
+        .toInt();
     final int maxOffset = math.max(0, total - nextVis);
     setState(() {
       _visibleCount = nextVis;
@@ -318,8 +319,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     required VoidCallback onToggleFullscreen,
   }) {
     final int total = _computedSeries.length;
-    final int effectiveVis =
-        _visibleCount.clamp(math.min(18, total), total).toInt();
+    final int effectiveVis = _visibleCount
+        .clamp(math.min(18, total), total)
+        .toInt();
     final int maxOffset = math.max(0, total - effectiveVis);
     final int effectiveOffset = _rightOffset.clamp(0, maxOffset).toInt();
 
@@ -337,7 +339,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
             maxBucketVolume: 0,
           );
 
-    final int activeGlobalIndex = (_hoveredVisibleIndex != null &&
+    final int activeGlobalIndex =
+        (_hoveredVisibleIndex != null &&
             _hoveredVisibleIndex! >= 0 &&
             _hoveredVisibleIndex! < visibleCandles.length)
         ? startIndex + _hoveredVisibleIndex!
@@ -348,7 +351,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
         .where((t) => t.candleIndex == activeGlobalIndex)
         .toList();
 
-    final int activePanes = (_config.showVolumePane ? 1 : 0) +
+    final int activePanes =
+        (_config.showVolumePane ? 1 : 0) +
         (_config.showRsiPane ? 1 : 0) +
         (_config.showAiHeatmap ? 1 : 0);
     final double normalHeight = 340.0 + (activePanes * 32.0);
@@ -431,7 +435,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                     if (signal is PointerScrollEvent) {
                       final bool hasShift =
                           HardwareKeyboard.instance.isShiftPressed ||
-                              _isShiftHeld;
+                          _isShiftHeld;
                       if (!hasShift) return;
                       GestureBinding.instance.pointerSignalResolver.register(
                         signal,
@@ -439,9 +443,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                           if (event is! PointerScrollEvent) return;
                           final double rawDelta =
                               event.scrollDelta.dy.abs() >=
-                                      event.scrollDelta.dx.abs()
-                                  ? event.scrollDelta.dy
-                                  : event.scrollDelta.dx;
+                                  event.scrollDelta.dx.abs()
+                              ? event.scrollDelta.dy
+                              : event.scrollDelta.dx;
                           if (rawDelta == 0) return;
                           final int delta = rawDelta > 0 ? 10 : -10;
                           onStateChange(() {
@@ -451,8 +455,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                                 .toInt();
                             final int nextMaxOff = math.max(0, total - nextVis);
                             _visibleCount = nextVis;
-                            _rightOffset =
-                                _rightOffset.clamp(0, nextMaxOff).toInt();
+                            _rightOffset = _rightOffset
+                                .clamp(0, nextMaxOff)
+                                .toInt();
                           });
                         },
                       );
@@ -461,8 +466,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                   child: MouseRegion(
                     cursor: chartCursor,
                     onHover: (event) {
-                      final int visIdx =
-                          layout.localXToVisibleIndex(event.localPosition.dx);
+                      final int visIdx = layout.localXToVisibleIndex(
+                        event.localPosition.dx,
+                      );
                       final bool pressedNow =
                           HardwareKeyboard.instance.isShiftPressed;
                       onStateChange(() {
@@ -503,8 +509,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                         );
                         onStateChange(() {
                           if (_activeTool == ChartDrawingTool.horizontalLine) {
-                            final id =
-                                DateTime.now().microsecondsSinceEpoch.toString();
+                            final id = DateTime.now().microsecondsSinceEpoch
+                                .toString();
                             _drawings.add(
                               ChartDrawing(
                                 id: id,
@@ -520,8 +526,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                             _activeTool = ChartDrawingTool.crosshair;
                           } else if (_draftDrawing == null) {
                             _draftDrawing = ChartDrawing(
-                              id: DateTime.now()
-                                  .microsecondsSinceEpoch
+                              id: DateTime.now().microsecondsSinceEpoch
                                   .toString(),
                               tool: _activeTool,
                               start: anchor,
@@ -531,8 +536,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                               ),
                             );
                           } else {
-                            final completed =
-                                _draftDrawing!.copyWith(end: anchor);
+                            final completed = _draftDrawing!.copyWith(
+                              end: anchor,
+                            );
                             _drawings.add(completed);
                             _selectedDrawingId = completed.id;
                             _draftDrawing = null;
@@ -560,8 +566,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                               );
                               onStateChange(() {
                                 _draftDrawing = ChartDrawing(
-                                  id: DateTime.now()
-                                      .microsecondsSinceEpoch
+                                  id: DateTime.now().microsecondsSinceEpoch
                                       .toString(),
                                   tool: _activeTool,
                                   start: anchor,
@@ -578,20 +583,18 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                               if (_activeTool == ChartDrawingTool.crosshair) {
                                 final bool hasShift =
                                     HardwareKeyboard.instance.isShiftPressed ||
-                                        _isShiftHeld;
+                                    _isShiftHeld;
                                 if (!hasShift) return;
                                 _panRemainderPx += details.delta.dx;
-                                final double step =
-                                    math.max(2.0, layout.stepX);
-                                final int candleShift =
-                                    (_panRemainderPx / step).truncate();
+                                final double step = math.max(2.0, layout.stepX);
+                                final int candleShift = (_panRemainderPx / step)
+                                    .truncate();
                                 if (candleShift != 0) {
                                   _panRemainderPx -= candleShift * step;
                                   onStateChange(() {
-                                    _rightOffset =
-                                        (_rightOffset + candleShift)
-                                            .clamp(0, maxOffset)
-                                            .toInt();
+                                    _rightOffset = (_rightOffset + candleShift)
+                                        .clamp(0, maxOffset)
+                                        .toInt();
                                   });
                                 }
                               } else if (_draftDrawing != null) {
@@ -602,8 +605,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
                                   startIndex,
                                 );
                                 onStateChange(() {
-                                  _draftDrawing =
-                                      _draftDrawing!.copyWith(end: anchor);
+                                  _draftDrawing = _draftDrawing!.copyWith(
+                                    end: anchor,
+                                  );
                                 });
                               }
                             },
@@ -688,6 +692,13 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
           onToggleFullscreen: onToggleFullscreen,
         ),
         const SizedBox(height: 8),
+        const Tooltip(
+          message: 'الأخضر BUY: توصية محسوبة على شمعة التقرير الحالي. الفيروزي BOTTOM: قاع محتمل. الكهرماني: شراء منفذ من سجل الصفقات بتوقيت UTC. النصيحة الحالية ليست دليلاً على قرار تاريخي.',
+          child: Text(
+            '▲ توصية شراء   ◆ قاع محتمل   ★ شراء منفذ | النصيحة المعروضة حالية',
+            style: TextStyle(color: QuantTheme.muted, fontSize: 11),
+          ),
+        ),
         SuperchartTelemetryStrip(
           candle: activeCandle,
           volumeProfile: volumeProfile,
@@ -733,8 +744,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       final t = userTradesOnCandle.last;
       final isBuy = t.isBuy;
       final color = isBuy ? QuantTheme.amber : QuantTheme.violet;
-      final actionLabel =
-          isBuy ? '★ صفقتك المنفّذة: شراء فوري' : '★ صفقتك المنفّذة: بيع فوري';
+      final actionLabel = isBuy ? '★ شراء منفذ' : '★ صفقتك المنفّذة: بيع فوري';
       final pnlSuffix = (!isBuy && t.realizedPnlPct != null)
           ? ' | النتيجة: ${t.realizedPnlPct! >= 0 ? '+' : ''}${t.realizedPnlPct!.toStringAsFixed(2)}%'
           : '';
@@ -753,7 +763,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
             const SizedBox(width: 7),
             Expanded(
               child: Text(
-                '$actionLabel عند سعر ${formatSuperchartPrice(t.price)}  |  الكمية: ${t.quantity.toStringAsFixed(6)}  |  المبلغ: \$${t.usdtAmount.toStringAsFixed(2)}$pnlSuffix',
+                '$actionLabel | المصدر: سجل التنفيذ | UTC: ${t.timestampUtc} | عند سعر ${formatSuperchartPrice(t.price)}  |  الكمية: ${t.quantity.toStringAsFixed(6)}  |  المبلغ: \$${t.usdtAmount.toStringAsFixed(2)}$pnlSuffix',
                 style: TextStyle(
                   color: color,
                   fontSize: 11.5,
@@ -791,8 +801,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
         hintColor = QuantTheme.amber;
         hintIcon = Icons.stars_rounded;
       } else {
-        hintText =
-            'مرّر المؤشر فوق أي شمعة تحمل إشارة (▲ شراء، ◆ قاع، ✕ قمة، ▼ خروج) لعرض التفسير الكمي الفوري دون تحريك الشارت.';
+        hintText = '▲ توصية شراء محسوبة • ◆ قاع محتمل • ★ شراء منفذ من السجل. إشارات التقرير الحالي لا تثبت التوصية التاريخية.';
       }
 
       return Container(
@@ -833,24 +842,23 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
     Color color = QuantTheme.cyan;
 
     if (c.signal == 'BUY') {
-      title = '▲ إشارة شراء كمي (${(c.aiProb * 100).toStringAsFixed(0)}%)';
+      title =
+          '▲ توصية شراء | احتمال AI: ${(c.aiProb * 100).toStringAsFixed(0)}%';
       desc =
-          'توافق نموذج AI مع الاتجاه فوق EMA20 دون تشبع قمة — نقطة دخول مدروسة مع الالتزام بـ SL و TP1.';
+          'إشارة BUY محسوبة ضمن التقرير الحالي لهذه الشمعة؛ لا تثبت ما عُرض وقت صفقة قديمة. وقت الشمعة: ${c.time}.';
       color = QuantTheme.emerald;
     } else if (c.signal == 'FILTERED') {
       title = '✕ حظر دخول عند القمة';
-      desc =
-          'رصد نظام حماية القمم تشبعاً أو مقاومة قريبة ومنع الشراء المتأخر — انتظر تصحيح السعر نحو EMA20.';
+      desc = 'رصد نظام حماية القمم تشبعاً أو مقاومة قريبة ومنع الشراء المتأخر — انتظر تصحيح السعر نحو EMA20.';
       color = QuantTheme.amber;
     } else if (c.signal == 'BOTTOM') {
-      title = '◆ منطقة قاع ارتدادي (Bottom)';
+      title = '◆ قاع محتمل (BOTTOM)';
       desc =
-          'وصول السعر إلى منطقة دعم سفلي أو تشبع بيعي/انحراف إيجابي — راقب تأكيد ارتداد الشمعة التالية وإجماع MTF.';
+          'منطقة مراقبة BOTTOM، وليست توصية شراء. وقت الشمعة: ${c.time}. راقب تأكيد الارتداد وMTF.';
       color = QuantTheme.cyan;
     } else if (c.signal.startsWith('SELL')) {
       title = '▼ إشارة خروج / جني أرباح (${c.signal})';
-      desc =
-          'تحقق الهدف TP أو كسر وقف الخسارة/ضعف الزخم — تأمين الأرباح المحققة أو حماية رأس المال.';
+      desc = 'تحقق الهدف TP أو كسر وقف الخسارة/ضعف الزخم — تأمين الأرباح المحققة أو حماية رأس المال.';
       color = QuantTheme.crimson;
     }
 

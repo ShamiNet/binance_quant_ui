@@ -21,13 +21,14 @@ class TradeAdvisoryBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final adv = report.advisory;
+    final pendingZone = adv.action == 'BUY_ZONE_READY';
     Color mainColor = QuantTheme.amber;
     IconData actionIcon = Icons.auto_awesome_rounded;
 
-    if (adv.action == 'BUY_NOW' || adv.action == 'BUY_ZONE_READY') {
+    if (adv.action == 'BUY_NOW') {
       mainColor = QuantTheme.emerald;
       actionIcon = Icons.trending_up_rounded;
-    } else if (adv.action.startsWith('WAIT_BUY')) {
+    } else if (pendingZone || adv.action.startsWith('WAIT_BUY')) {
       mainColor = QuantTheme.cyan;
       actionIcon = Icons.hourglass_bottom_rounded;
     } else if (adv.action == 'SELL_NOW' || adv.action == 'WAIT_SELL_TARGET') {
@@ -55,10 +56,8 @@ class TradeAdvisoryBanner extends StatelessWidget {
 
     return InfoExplainBox(
       title: 'المستشار الدلالي المستمر (AI & Technical Live Advisory)',
-      benefit:
-          'يدمج التحليل الفني (EMA، RSI، القمم والقيعان، عمق السيولة) مع الذكاء الاصطناعي لتحديد نقطة الشراء أو البيع الدقيقة وتأكيدها أو إلغائها لحظياً.',
-      howToUse:
-          'إذا طلب المستشار الانتظار إلى نقطة محددة، راقب شارة (★) على الشارت وتأكد من استمرار شارة (تم تأكيد النصيحة باستمرار) قبل الدخول.',
+      benefit: 'يدمج التحليل الفني (EMA، RSI، القمم والقيعان، عمق السيولة) مع الذكاء الاصطناعي لتحديد نقطة الشراء أو البيع الدقيقة وتأكيدها أو إلغائها لحظياً.',
+      howToUse: 'إذا طلب المستشار الانتظار إلى نقطة محددة، راقب شارة (★) على الشارت وتأكد من استمرار شارة (تم تأكيد النصيحة باستمرار) قبل الدخول.',
       accentColor: mainColor,
       showHelpIcon: true,
       child: Container(
@@ -108,7 +107,9 @@ class TradeAdvisoryBanner extends StatelessWidget {
                       Icon(actionIcon, color: QuantTheme.background, size: 15),
                       const SizedBox(width: 6),
                       Text(
-                        '★ ${adv.shortLabel}',
+                        pendingZone
+                            ? 'منطقة شراء محتملة — تنتظر التأكيد'
+                            : '★ ${adv.shortLabel}',
                         style: const TextStyle(
                           color: QuantTheme.background,
                           fontWeight: FontWeight.w800,
@@ -156,7 +157,7 @@ class TradeAdvisoryBanner extends StatelessWidget {
                     border: Border.all(color: QuantTheme.line),
                   ),
                   child: Text(
-                    'دقة التوجيه: ${adv.confidencePct.toStringAsFixed(1)}%  |  تحديث: ${adv.updatedAt}',
+                    'درجة شروط المستشار: ${adv.confidencePct.toStringAsFixed(1)}%  |  تحديث: ${adv.updatedAt}',
                     style: QuantTheme.tabularNumberStyle(
                       color: QuantTheme.textSecondary,
                       fontSize: 11.5,
@@ -168,7 +169,9 @@ class TradeAdvisoryBanner extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              adv.headline,
+              pendingZone
+                  ? 'منطقة شراء محتملة — تنتظر التأكيد. ${adv.headline}'
+                  : adv.headline,
               style: TextStyle(
                 color: mainColor,
                 fontSize: 15,
@@ -195,8 +198,7 @@ class TradeAdvisoryBanner extends StatelessWidget {
               children: [
                 InfoExplainBox(
                   title: 'النقطة المستهدفة للنصيحة (Target Point)',
-                  benefit:
-                      'السعر الدقيق الذي يوصي المستشار بالشراء أو البيع عنده، ويظهر بعلامة (★) على الشارت.',
+                  benefit: 'السعر الدقيق الذي يوصي المستشار بالشراء أو البيع عنده، ويظهر بعلامة (★) على الشارت.',
                   howToUse:
                       'انتظر وصول السعر إلى هذا المستوى مع بقاء النصيحة مؤكدة.',
                   accentColor: mainColor,
@@ -210,10 +212,8 @@ class TradeAdvisoryBanner extends StatelessWidget {
                 ),
                 InfoExplainBox(
                   title: 'حد إلغاء النصيحة (Invalidation Level)',
-                  benefit:
-                      'السعر الذي إذا تجاوزه السوق تتغير بنية الحركة ويُلغى السيناريو الحالي تلقائياً.',
-                  howToUse:
-                      'يُستخدم كمرجع أمان للتأكد من عدم التمسك بنصيحة تغيرت ظروفها.',
+                  benefit: 'السعر الذي إذا تجاوزه السوق تتغير بنية الحركة ويُلغى السيناريو الحالي تلقائياً.',
+                  howToUse: 'يُستخدم كمرجع أمان للتأكد من عدم التمسك بنصيحة تغيرت ظروفها.',
                   accentColor: QuantTheme.amber,
                   child: _advisoryBadge(
                     title: 'حد إلغاء النصيحة',
@@ -237,7 +237,11 @@ class TradeAdvisoryBanner extends StatelessWidget {
                     child: ElevatedButton.icon(
                       onPressed: () => onBuyPressed(reportToSpotSignal(report)),
                       icon: const Icon(Icons.bolt_rounded, size: 18),
-                      label: const Text('تنفيذ النصيحة الآن (شراء)'),
+                      label: Text(
+                        pendingZone
+                            ? 'شراء يدوي قبل التأكيد'
+                            : 'مراجعة شراء التوصية',
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: QuantTheme.emerald,
                         foregroundColor: QuantTheme.background,

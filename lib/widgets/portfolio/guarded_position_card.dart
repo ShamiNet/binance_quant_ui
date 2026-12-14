@@ -41,6 +41,15 @@ class GuardedPositionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (pos.lifecycleState != 'ACTIVE') ...[
+            Text(
+              pos.lifecycleState == 'CLOSING'
+                  ? 'إغلاق قيد التسجيل؛ لا تكرر البيع.'
+                  : 'نتيجة الإغلاق تحتاج مراجعة؛ البيع التلقائي معلّق لهذا المركز.',
+              style: const TextStyle(color: QuantTheme.amber),
+            ),
+            const SizedBox(height: 8),
+          ],
           // الصف الأول: العملة، الشارات النشطة، والربح/الخسارة العائمة
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

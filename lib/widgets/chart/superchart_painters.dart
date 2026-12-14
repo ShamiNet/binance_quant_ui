@@ -50,7 +50,8 @@ class SuperchartLayout {
   }) {
     final chartWidth = math.max(40.0, size.width - rightAxisWidth);
 
-    final activePanes = (config.showVolumePane ? 1 : 0) +
+    final activePanes =
+        (config.showVolumePane ? 1 : 0) +
         (config.showRsiPane ? 1 : 0) +
         (config.showAiHeatmap ? 1 : 0);
 
@@ -58,12 +59,12 @@ class SuperchartLayout {
     final singlePaneHeight = activePanes == 0
         ? 0.0
         : (usableHeight *
-                (activePanes == 1
-                    ? 0.16
-                    : activePanes == 2
-                        ? 0.14
-                        : 0.12))
-            .clamp(30.0, 56.0);
+                  (activePanes == 1
+                      ? 0.16
+                      : activePanes == 2
+                      ? 0.14
+                      : 0.12))
+              .clamp(30.0, 56.0);
 
     final totalPaneSpace = activePanes * (singlePaneHeight + paneGap);
     final priceAreaHeight = math.max(70.0, usableHeight - totalPaneSpace);
@@ -121,8 +122,9 @@ class SuperchartLayout {
       }
     }
 
-    final currentClose =
-        visibleCandles.isNotEmpty ? visibleCandles.last.raw.close : 1.0;
+    final currentClose = visibleCandles.isNotEmpty
+        ? visibleCandles.last.raw.close
+        : 1.0;
     final advTarget = (advisory != null && advisory.targetPrice > 0)
         ? advisory.targetPrice
         : 0.0;
@@ -298,8 +300,9 @@ class SuperchartMainPainter extends CustomPainter {
     final lastBull =
         visibleCandles.last.raw.close >= visibleCandles.last.raw.open;
     final liveColor = lastBull ? QuantTheme.emerald : QuantTheme.crimson;
-    final liveY =
-        layout.priceToY(currentClose).clamp(9.0, layout.priceAreaHeight - 9.0);
+    final liveY = layout
+        .priceToY(currentClose)
+        .clamp(9.0, layout.priceAreaHeight - 9.0);
 
     canvas.drawLine(
       Offset(0, liveY),
@@ -313,8 +316,9 @@ class SuperchartMainPainter extends CustomPainter {
         desiredY: liveY,
         text: formatSuperchartPrice(currentClose),
         bgColor: liveColor,
-        textColor:
-            liveBullDarkText(liveColor) ? QuantTheme.background : Colors.white,
+        textColor: liveBullDarkText(liveColor)
+            ? QuantTheme.background
+            : Colors.white,
         priority: 10,
       ),
     );
@@ -354,8 +358,9 @@ class SuperchartMainPainter extends CustomPainter {
       final localIdx = t.candleIndex - startIndex;
       final candle = visibleCandles[localIdx].raw;
       final cx = (localIdx * layout.stepX) + (layout.stepX / 2.0);
-      final execY =
-          layout.priceToY(t.price).clamp(6.0, layout.priceAreaHeight - 6.0);
+      final execY = layout
+          .priceToY(t.price)
+          .clamp(6.0, layout.priceAreaHeight - 6.0);
       final stackIdx = perCandleStack[t.candleIndex] ?? 0;
       perCandleStack[t.candleIndex] = stackIdx + 1;
 
@@ -371,12 +376,16 @@ class SuperchartMainPainter extends CustomPainter {
       final double badgeCenterY;
       if (isBuy) {
         final baseY = layout.priceToY(candle.low) + (hasAiBottom ? 28.0 : 16.0);
-        badgeCenterY = (baseY + stackIdx * 18.0)
-            .clamp(16.0, layout.priceAreaHeight - 10.0);
+        badgeCenterY = (baseY + stackIdx * 18.0).clamp(
+          16.0,
+          layout.priceAreaHeight - 10.0,
+        );
       } else {
         final baseY = layout.priceToY(candle.high) - (hasAiTop ? 28.0 : 16.0);
-        badgeCenterY = (baseY - stackIdx * 18.0)
-            .clamp(10.0, layout.priceAreaHeight - 16.0);
+        badgeCenterY = (baseY - stackIdx * 18.0).clamp(
+          10.0,
+          layout.priceAreaHeight - 16.0,
+        );
       }
 
       // خط عمودي يربط سعر التنفيذ الفعلي داخل الشمعة بالشارة
@@ -394,11 +403,7 @@ class SuperchartMainPainter extends CustomPainter {
         7.5,
         Paint()..color = accent.withValues(alpha: 0.26),
       );
-      canvas.drawCircle(
-        Offset(cx, execY),
-        4.2,
-        Paint()..color = accent,
-      );
+      canvas.drawCircle(Offset(cx, execY), 4.2, Paint()..color = accent);
       canvas.drawCircle(
         Offset(cx, execY),
         4.2,
@@ -410,7 +415,7 @@ class SuperchartMainPainter extends CustomPainter {
 
       // شارة التنفيذ الواضحة
       final label = isBuy
-          ? '★ شرائي ${formatSuperchartPrice(t.price)}'
+          ? '★ شراء منفذ ${formatSuperchartPrice(t.price)}'
           : '★ بيعي ${formatSuperchartPrice(t.price)}';
 
       final tp = TextPainter(
@@ -428,8 +433,10 @@ class SuperchartMainPainter extends CustomPainter {
 
       final badgeW = tp.width + 10;
       final badgeH = tp.height + 5;
-      final clampedCx =
-          cx.clamp((badgeW / 2.0) + 4.0, layout.chartWidth - (badgeW / 2.0) - 4.0);
+      final clampedCx = cx.clamp(
+        (badgeW / 2.0) + 4.0,
+        layout.chartWidth - (badgeW / 2.0) - 4.0,
+      );
       final rect = Rect.fromCenter(
         center: Offset(clampedCx, badgeCenterY),
         width: badgeW,
@@ -494,12 +501,14 @@ class SuperchartMainPainter extends CustomPainter {
 
   void _paintTradeZones(Canvas canvas, SuperchartLayout layout) {
     if (entryPrice <= 0) return;
-    final entryY =
-        layout.priceToY(entryPrice).clamp(0.0, layout.priceAreaHeight);
+    final entryY = layout
+        .priceToY(entryPrice)
+        .clamp(0.0, layout.priceAreaHeight);
 
     if (takeProfit1 > entryPrice) {
-      final tp1Y =
-          layout.priceToY(takeProfit1).clamp(0.0, layout.priceAreaHeight);
+      final tp1Y = layout
+          .priceToY(takeProfit1)
+          .clamp(0.0, layout.priceAreaHeight);
       final top = math.min(entryY, tp1Y);
       final h = (entryY - tp1Y).abs();
       if (h > 1.0) {
@@ -549,14 +558,18 @@ class SuperchartMainPainter extends CustomPainter {
     }
 
     for (final b in volumeProfile.buckets) {
-      final yTop =
-          layout.priceToY(b.priceHigh).clamp(0.0, layout.priceAreaHeight);
-      final yBot =
-          layout.priceToY(b.priceLow).clamp(0.0, layout.priceAreaHeight);
+      final yTop = layout
+          .priceToY(b.priceHigh)
+          .clamp(0.0, layout.priceAreaHeight);
+      final yBot = layout
+          .priceToY(b.priceLow)
+          .clamp(0.0, layout.priceAreaHeight);
       final barH = math.max(1.5, (yBot - yTop).abs() - 1.0);
 
-      final totalRatio =
-          (b.totalVolume / volumeProfile.maxBucketVolume).clamp(0.0, 1.0);
+      final totalRatio = (b.totalVolume / volumeProfile.maxBucketVolume).clamp(
+        0.0,
+        1.0,
+      );
       final totalW = totalRatio * maxBarWidth;
       if (totalW < 1.0) continue;
 
@@ -568,14 +581,16 @@ class SuperchartMainPainter extends CustomPainter {
       canvas.drawRect(
         Rect.fromLTWH(layout.chartWidth - totalW, yTop + 0.5, buyW, barH),
         Paint()
-          ..color = (isPoc ? QuantTheme.amber : QuantTheme.emerald)
-              .withValues(alpha: isPoc ? 0.36 : 0.16),
+          ..color = (isPoc ? QuantTheme.amber : QuantTheme.emerald).withValues(
+            alpha: isPoc ? 0.36 : 0.16,
+          ),
       );
       canvas.drawRect(
         Rect.fromLTWH(layout.chartWidth - sellW, yTop + 0.5, sellW, barH),
         Paint()
-          ..color = (isPoc ? QuantTheme.amber : QuantTheme.crimson)
-              .withValues(alpha: isPoc ? 0.36 : 0.16),
+          ..color = (isPoc ? QuantTheme.amber : QuantTheme.crimson).withValues(
+            alpha: isPoc ? 0.36 : 0.16,
+          ),
       );
     }
 
@@ -613,10 +628,8 @@ class SuperchartMainPainter extends CustomPainter {
       final c = visibleCandles[i];
       if (c.bbUpper == null || c.bbLower == null) continue;
       final cx = (i * layout.stepX) + (layout.stepX / 2.0);
-      final uy =
-          layout.priceToY(c.bbUpper!).clamp(0.0, layout.priceAreaHeight);
-      final ly =
-          layout.priceToY(c.bbLower!).clamp(0.0, layout.priceAreaHeight);
+      final uy = layout.priceToY(c.bbUpper!).clamp(0.0, layout.priceAreaHeight);
+      final ly = layout.priceToY(c.bbLower!).clamp(0.0, layout.priceAreaHeight);
 
       if (upperPoints.isEmpty) {
         upperPath.moveTo(cx, uy);
@@ -749,10 +762,7 @@ class SuperchartMainPainter extends CustomPainter {
         );
 
         if (style == ChartCandleStyle.hollow && isBull) {
-          canvas.drawRRect(
-            rect,
-            Paint()..color = QuantTheme.background,
-          );
+          canvas.drawRRect(rect, Paint()..color = QuantTheme.background);
           canvas.drawRRect(
             rect,
             Paint()
@@ -791,16 +801,17 @@ class SuperchartMainPainter extends CustomPainter {
       canvas.drawPath(
         areaPath,
         Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              QuantTheme.cyan.withValues(alpha: 0.28),
-              QuantTheme.cyan.withValues(alpha: 0.01),
-            ],
-          ).createShader(
-            Rect.fromLTWH(0, 0, layout.chartWidth, layout.priceAreaHeight),
-          ),
+          ..shader =
+              LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  QuantTheme.cyan.withValues(alpha: 0.28),
+                  QuantTheme.cyan.withValues(alpha: 0.01),
+                ],
+              ).createShader(
+                Rect.fromLTWH(0, 0, layout.chartWidth, layout.priceAreaHeight),
+              ),
       );
       canvas.drawPath(
         linePath,
@@ -845,8 +856,7 @@ class SuperchartMainPainter extends CustomPainter {
 
       if (c.signal == 'BUY' || c.signal == 'BOTTOM') {
         final isBuy = c.signal == 'BUY';
-        final label =
-            isBuy ? '▲ ${(c.aiProb * 100).toStringAsFixed(0)}%' : '◆ قاع';
+        final label = isBuy ? '▲ توصية شراء' : '◆ قاع محتمل';
         final bg = isBuy ? QuantTheme.emerald : QuantTheme.cyan;
         final offsetBump = (cx - lastBottomBadgeX).abs() < 34 ? 14.0 : 0.0;
         lastBottomBadgeX = cx;
@@ -866,8 +876,8 @@ class SuperchartMainPainter extends CustomPainter {
         final label = isFiltered
             ? '✕ قمة'
             : (c.signal == 'SELL_TP'
-                ? '▼ TP'
-                : (c.signal == 'SELL_SL' ? '▼ SL' : '▼ SELL'));
+                  ? '▼ TP'
+                  : (c.signal == 'SELL_SL' ? '▼ SL' : '▼ SELL'));
         final bg = isFiltered ? QuantTheme.amber : QuantTheme.crimson;
         final fg = isFiltered ? QuantTheme.background : Colors.white;
         final offsetBump = (cx - lastTopBadgeX).abs() < 34 ? 14.0 : 0.0;
@@ -877,7 +887,10 @@ class SuperchartMainPainter extends CustomPainter {
           canvas,
           Offset(
             cx,
-            (highY - 12 - offsetBump).clamp(10.0, layout.priceAreaHeight - 12.0),
+            (highY - 12 - offsetBump).clamp(
+              10.0,
+              layout.priceAreaHeight - 12.0,
+            ),
           ),
           label,
           bg,
@@ -974,12 +987,7 @@ class SuperchartMainPainter extends CustomPainter {
 
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            left + 0.6,
-            rect.bottom - barH - 2,
-            barW,
-            barH,
-          ),
+          Rect.fromLTWH(left + 0.6, rect.bottom - barH - 2, barW, barH),
           const Radius.circular(1.2),
         ),
         Paint()
@@ -989,7 +997,8 @@ class SuperchartMainPainter extends CustomPainter {
 
       if (c.volSma != null && c.volSma! > 0) {
         final cx = left + (layout.stepX / 2.0);
-        final sy = rect.bottom -
+        final sy =
+            rect.bottom -
             2 -
             ((c.volSma! / maxVol).clamp(0.0, 1.0) * (rect.height - 6));
         if (!startedSma) {
@@ -1016,9 +1025,7 @@ class SuperchartMainPainter extends CustomPainter {
     _paintSubPaneFrame(canvas, layout, rect, 'RSI (14)');
 
     double rsiToY(double rsi) =>
-        rect.bottom -
-        3 -
-        ((rsi.clamp(0.0, 100.0) / 100.0) * (rect.height - 6));
+        rect.bottom - 3 - ((rsi.clamp(0.0, 100.0) / 100.0) * (rect.height - 6));
 
     final y70 = rsiToY(70);
     final y30 = rsiToY(30);
@@ -1090,12 +1097,7 @@ class SuperchartMainPainter extends CustomPainter {
 
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            left + 0.5,
-            rect.bottom - barH - 2,
-            cellW,
-            barH,
-          ),
+          Rect.fromLTWH(left + 0.5, rect.bottom - barH - 2, cellW, barH),
           const Radius.circular(1.3),
         ),
         Paint()..color = _aiHeatColor(prob, c.signal),
