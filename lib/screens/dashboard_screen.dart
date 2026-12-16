@@ -981,7 +981,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                     BacktestTabView(apiService: _api),
-                    const AutoTrainingTab(),
+                    AutoTrainingTab(tabIndex: _tabOrder.indexOf(5)),
                     PaperTrialPanel(api: _api),
                     BinanceReadAccountPanel(
                       api: _api,

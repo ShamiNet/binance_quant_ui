@@ -10,6 +10,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  testWidgets('training tab follows its reordered position rather than fixed index', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: DefaultTabController(
+      length: 10, initialIndex: 8, child: AutoTrainingTab(tabIndex: 8),
+    )));
+    expect(tester.widget<AutoTrainingPanel>(find.byType(AutoTrainingPanel)).active, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('heartbeat within scheduler and training window is not stale', (
     tester,
   ) async {
