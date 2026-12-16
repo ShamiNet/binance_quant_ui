@@ -10,7 +10,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: DashboardScreen()));
 
-    expect(find.text('ارتقاء | منصة التحليل الكمي'), findsOneWidget);
+    expect(find.text('ارتقاء'), findsOneWidget);
   });
   testWidgets('narrow desktop keeps explanation mode accessible', (
     tester,

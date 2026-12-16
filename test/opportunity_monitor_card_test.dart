@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:binance_quant_ui/widgets/opportunity_monitor_card.dart';
+import 'package:binance_quant_ui/widgets/entry_decision_card.dart';
+
+void main() {
+  Map<String, dynamic> frame(DateTime at) => {
+    'server_now_ms': at.millisecondsSinceEpoch,
+    'monitoring': true,
+    'auto_paper': false,
+    'candidates': {
+      for (final symbol in ['BTC/USDT', 'ETH/USDT', 'SOL/USDT'])
+        symbol: {
+          'at': at.toIso8601String(),
+          'technical_progress_pct': 63.47,
+          'price': 100,
+          'stop_loss': 98,
+          'take_profit_1': 104,
+          'checks': [
+            {'passed': false, 'label': 'الحجم', 'detail': 'انتظار تأكيد الحجم'},
+          ],
+          if (symbol == 'ETH/USDT') 'block_reason': 'فارق الأسعار مرتفع',
+        },
+    },
+  };
+  testWidgets(
+    'one narrow card contains six compact rows; decision is shown only on tap',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final at = DateTime.now().toUtc();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OpportunityMonitorCard(
+                data: {false: frame(at), true: frame(at)},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(Card), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(6));
+      expect(find.text('5m'), findsNWidgets(3));
+      expect(find.text('15m'), findsNWidgets(3));
+      expect(find.text('63.5%'), findsNWidgets(6));
+      expect(find.byType(EntryDecisionCard), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('opportunity-ETH/USDT-true')));
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryDecisionCard), findsOneWidget);
+      expect(find.textContaining('فارق الأسعار مرتفع'), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('stale percentages become unavailable and never remain green', (
+    tester,
+  ) async {
+    final at = DateTime.now().toUtc();
+    final data = frame(at)
+      ..['server_now_ms'] = at.millisecondsSinceEpoch + 46000;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: OpportunityMonitorCard(data: {true: data}),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('—'), findsNWidgets(3));
+    expect(
+      tester
+          .widgetList<LinearProgressIndicator>(
+            find.byType(LinearProgressIndicator),
+          )
+          .every((w) => w.value == 0 && w.color == Colors.grey),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+}

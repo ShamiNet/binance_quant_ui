@@ -204,215 +204,75 @@ class _LiveMarketPriceCardState extends State<LiveMarketPriceCard> {
                         : 'بانتظار سعر حديث…')
                   : 'متصل • آخر استلام $time بتوقيت جهازك');
 
-    if (MediaQuery.sizeOf(context).width < 600) {
-      return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    return Tooltip(
+      message: 'Binance Spot • $statusText',
+      child: Container(
+        height: 52,
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
           color: statusColor.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: statusColor.withValues(alpha: .45)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'السعر المباشر • Binance Spot',
+            Icon(Icons.circle, size: 7, color: statusColor),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: MediaQuery.sizeOf(context).width < 600 ? 100 : 180,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pair,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Text(
-                  pair,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(trendIcon, color: priceColor, size: 22),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      _price == null ? '—' : formatCryptoPrice(_price!),
-                      textDirection: TextDirection.ltr,
-                      style: QuantTheme.tabularNumberStyle(
-                        fontSize: 27,
-                        fontWeight: FontWeight.w800,
-                        color: priceColor,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text('USDT', style: TextStyle(color: priceColor, fontSize: 12)),
-              ],
-            ),
-            Text(
-              statusText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: statusColor, fontSize: 10.5),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
-        color: statusColor.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: statusColor.withValues(alpha: 0.45),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: statusColor.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 28,
-        runSpacing: 12,
-        children: [
-          // القسم الأيمن: العنوان، الوصف، وحالة الاتصال
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'السعر الحالي المباشر',
+                    textDirection: TextDirection.ltr,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15.5,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 2.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: statusColor.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Text(
-                      pair,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Binance Spot الحقيقي • السعر والشمعة الحالية كل ثانية',
-                style: TextStyle(
-                  color: QuantTheme.textSecondary,
-                  fontSize: 11.5,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
                       color: statusColor,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: statusColor.withValues(alpha: 0.6),
-                          blurRadius: 6,
-                        ),
-                      ],
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
                     ),
                   ),
-                  const SizedBox(width: 6),
                   Text(
-                    statusText,
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    _error != null
+                        ? 'تعذر التحديث'
+                        : stale
+                        ? 'بانتظار التحديث'
+                        : 'مباشر • ${time ?? ""}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10, color: statusColor),
                   ),
                 ],
               ),
-            ],
-          ),
-
-          // القسم الأيسر: السعر المباشر مع أيقونة الاتجاه
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: priceColor.withValues(alpha: 0.2)),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(trendIcon, color: priceColor, size: 22),
-                const SizedBox(width: 8),
-                Text(
+            const SizedBox(width: 14),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: Text(
                   _price == null ? '—' : formatCryptoPrice(_price!),
                   textDirection: TextDirection.ltr,
                   style: QuantTheme.tabularNumberStyle(
-                    fontSize: 27,
+                    fontSize: 24,
                     fontWeight: FontWeight.w800,
                     color: priceColor,
                   ),
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  'USDT',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: priceColor.withValues(alpha: 0.85),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            if (MediaQuery.sizeOf(context).width >= 600) ...[
+              const SizedBox(width: 8),
+              Text('USDT', style: TextStyle(fontSize: 11, color: priceColor)),
+            ],
+            const SizedBox(width: 8),
+            Icon(trendIcon, color: priceColor, size: 20),
+          ],
+        ),
       ),
     );
   }

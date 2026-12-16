@@ -1,3 +1,4 @@
+import '../widgets/header_market_price.dart';
 import '../services/dashboard_tabs.dart';
 import '../widgets/dashboard/tab_order_dialog.dart';
 import '../widgets/timeframe_opportunities_panel.dart';
@@ -538,6 +539,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Widget _priceTitle(double width) => Row(
+    children: [
+      if (width >= 600) ...[
+        const Icon(Icons.auto_graph_rounded, color: QuantTheme.amber, size: 24),
+        const SizedBox(width: 8),
+      ],
+      Flexible(
+        child: Text(
+          width < 1400 ? 'ارتقاء' : 'ارتقاء | منصة التحليل الكمي',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        flex: 2,
+        child: HeaderMarketPrice(
+          snapshot: _liveCandles,
+          symbolController: _inspectSymbolController,
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -661,78 +687,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
           appBar: AppBar(
             backgroundColor: QuantTheme.surface,
             elevation: 0,
-            toolbarHeight: 72,
+            toolbarHeight: screenWidth < 600 ? 88 : 64,
             titleSpacing: 18,
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [
-                        QuantTheme.amber.withValues(alpha: 0.28),
-                        QuantTheme.cyan.withValues(alpha: 0.14),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(
-                      color: QuantTheme.amber.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.auto_graph_rounded,
-                    color: QuantTheme.amber,
-                    size: 21,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Row(
+            title: screenWidth < 600
+                ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Flexible(
-                        child: Text(
-                          'ارتقاء | منصة التحليل الكمي',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: QuantTheme.textPrimary,
-                            letterSpacing: 0.1,
-                          ),
+                      _priceTitle(screenWidth),
+                      const SizedBox(height: 4),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: headerActions,
                         ),
                       ),
-                      if (!isCompactScreen) ...[
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: QuantTheme.pillBadgeDecoration(
-                            QuantTheme.cyan,
-                            radius: 6,
-                          ),
-                          child: const Text(
-                            'QUANT AI',
-                            style: TextStyle(
-                              color: QuantTheme.cyan,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                ),
-              ],
-            ),
-            actions: screenWidth < 1200
+                  )
+                : _priceTitle(screenWidth),
+            actions: screenWidth < 600
+                ? const []
+                : screenWidth < 1200
                 ? [
                     SizedBox(
                       width: screenWidth * .58,

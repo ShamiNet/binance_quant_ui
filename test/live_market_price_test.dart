@@ -37,7 +37,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         tester.getSize(find.byType(LiveMarketPriceCard)).height,
-        lessThan(130),
+        lessThanOrEqualTo(60),
       );
       await tester.pumpWidget(const SizedBox());
       controller.dispose();

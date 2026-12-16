@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'entry_decision_card.dart';
+import 'opportunity_monitor_card.dart';
 
 class PaperFiveReadiness extends StatefulWidget {
   final Map<String, dynamic> data;
@@ -10,6 +11,7 @@ class PaperFiveReadiness extends StatefulWidget {
   final String timeframe;
   final bool showDecision;
   final bool decisionOnly;
+  final bool compact;
   const PaperFiveReadiness({
     super.key,
     required this.data,
@@ -17,6 +19,7 @@ class PaperFiveReadiness extends StatefulWidget {
     this.timeframe = '5m',
     this.showDecision = true,
     this.decisionOnly = false,
+    this.compact = true,
   });
   @override
   State<PaperFiveReadiness> createState() => _PaperFiveReadinessState();
@@ -28,9 +31,11 @@ class _PaperFiveReadinessState extends State<PaperFiveReadiness> {
   @override
   void initState() {
     super.initState();
-    timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    if (!widget.compact) {
+      timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
@@ -50,6 +55,12 @@ class _PaperFiveReadinessState extends State<PaperFiveReadiness> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) {
+      return OpportunityMonitorCard(
+        data: {widget.timeframe == '5m': widget.data},
+        failedFrames: {if (widget.failed) widget.timeframe == '5m'},
+      );
+    }
     final d = widget.data;
     final server = d['server_now_ms'] as num?;
     final current = server == null

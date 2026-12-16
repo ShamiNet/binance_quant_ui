@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/quant_api_service.dart';
-import 'paper_five_readiness.dart';
+import 'opportunity_monitor_card.dart';
 
 class TimeframeOpportunitiesPanel extends StatefulWidget {
   final QuantApiService api;
@@ -73,43 +73,11 @@ class _TimeframeOpportunitiesPanelState
           'فرص الفريمات • ماذا أفعل الآن؟',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
-        const Text(
-          'قرار فني مبني على شروط التجربة وأسعارها. الجاهزية وثقة النموذج مقياسان مختلفان، ولا تمثلان ضمان ربح. موانع السعر والمخاطرة تبقى نافذة.',
+        OpportunityMonitorCard(
+          data: {false: data[false] ?? {}, true: data[true] ?? {}},
+          failedFrames: errors.keys.toSet(),
+          onOpenTrial: widget.onOpenTrial,
         ),
-        for (final five in [false, true]) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  five ? 'فريم 5 دقائق' : 'فريم 15 دقيقة',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => widget.onOpenTrial(five),
-                child: const Text('فتح التجربة'),
-              ),
-            ],
-          ),
-          if (errors[five] != null)
-            Text(errors[five]!, style: const TextStyle(color: Colors.orange)),
-          if (data[five] == null)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('بانتظار بيانات المتابعة…'),
-            )
-          else
-            PaperFiveReadiness(
-              data: data[five]!,
-              failed: errors.containsKey(five),
-              timeframe: five ? '5m' : '15m',
-              showDecision: true,
-              decisionOnly: true,
-            ),
-        ],
       ],
     ),
   );

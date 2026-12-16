@@ -30,7 +30,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: PaperFiveReadiness(data: data)),
+          body: SingleChildScrollView(
+            child: PaperFiveReadiness(data: data, compact: false),
+          ),
         ),
       ),
     );
@@ -43,7 +45,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: PaperFiveReadiness(data: staleData),
+            child: PaperFiveReadiness(data: staleData, compact: false),
           ),
         ),
       ),
