@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'dart:math';
+
 import '../../models/portfolio_holding.dart';
 import '../../quant_theme.dart';
 import '../../services/quant_api_service.dart';
@@ -11,13 +13,19 @@ Future<void> showSellConfirmationDialog({
   required PortfolioHolding holding,
   required VoidCallback onOrderSuccess,
 }) async {
+  final random = Random.secure();
+  final requestId = List.generate(
+    16,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+  final messenger = ScaffoldMessenger.maybeOf(context);
   final qtyController = TextEditingController(
     text: holding.freeQty.toStringAsFixed(6),
   );
   bool isSubmitting = false;
   String? errorMsg;
 
-  await showDialog<void>(
+  final route = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) {
@@ -146,8 +154,8 @@ Future<void> showSellConfirmationDialog({
                                 : () {
                                     final targetQty =
                                         holding.freeQty * (pct / 100.0);
-                                    qtyController.text =
-                                        targetQty.toStringAsFixed(6);
+                                    qtyController.text = targetQty
+                                        .toStringAsFixed(6);
                                     setState(() => errorMsg = null);
                                   },
                             child: Container(
@@ -178,10 +186,8 @@ Future<void> showSellConfirmationDialog({
                     const SizedBox(height: 12),
                     InfoExplainBox(
                       title: 'كمية البيع الفوري (${holding.asset})',
-                      benefit:
-                          'تحدد عدد الوحدات التي تريد بيعها وتحويلها فوراً إلى رصيد USDT.',
-                      howToUse:
-                          'اترك الرقم الافتراضي لبيع كامل الكمية المتاحة، أو أدخل نصف الكمية لجني ربح جزئي.',
+                      benefit: 'تحدد عدد الوحدات التي تريد بيعها وتحويلها فوراً إلى رصيد USDT.',
+                      howToUse: 'اترك الرقم الافتراضي لبيع كامل الكمية المتاحة، أو أدخل نصف الكمية لجني ربح جزئي.',
                       accentColor: QuantTheme.crimson,
                       child: TextField(
                         controller: qtyController,
@@ -257,7 +263,10 @@ Future<void> showSellConfirmationDialog({
                           final qty = double.tryParse(
                             qtyController.text.trim(),
                           );
-                          if (qty == null || qty <= 0) {
+                          if (qty == null ||
+                              !qty.isFinite ||
+                              qty <= 0 ||
+                              qty > holding.freeQty) {
                             setState(() => errorMsg = 'أدخل كمية صحيحة للبيع');
                             return;
                           }
@@ -268,19 +277,33 @@ Future<void> showSellConfirmationDialog({
                           try {
                             await api.executeSell(
                               symbol: holding.symbol,
+                              requestId: requestId,
                               quantity: qty,
                             );
-                            await api.removeGuardedPosition(holding.symbol);
                             if (ctx.mounted) Navigator.of(ctx).pop();
                             onOrderSuccess();
                           } catch (e) {
-                            setState(() {
-                              isSubmitting = false;
-                              errorMsg = e.toString().replaceFirst(
-                                'Exception: ',
-                                '',
+                            if (e is SellReconciliationException) {
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              onOrderSuccess();
+                              messenger?.showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'نتيجة البيع تحتاج مراجعة؛ لا تكرر البيع. احتفظ الخادم بحالة الأمر.',
+                                  ),
+                                ),
                               );
-                            });
+                              return;
+                            }
+                            if (ctx.mounted) {
+                              setState(() {
+                                isSubmitting = false;
+                                errorMsg = e.toString().replaceFirst(
+                                  'Exception: ',
+                                  '',
+                                );
+                              });
+                            }
                           }
                         },
                   icon: isSubmitting
@@ -304,5 +327,7 @@ Future<void> showSellConfirmationDialog({
       );
     },
   );
+  await Navigator.of(context, rootNavigator: true).push(route);
+  await route.completed;
   qtyController.dispose();
 }

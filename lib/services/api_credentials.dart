@@ -19,7 +19,7 @@ class ApiCredentials {
     loadError = null;
     apiToken = '';
     strategyToken = '';
-    if(kIsWeb)return;
+    if (kIsWeb) return;
     try {
       final raw = await const MethodChannel('quant/credentials')
           .invokeMethod<String>('load');

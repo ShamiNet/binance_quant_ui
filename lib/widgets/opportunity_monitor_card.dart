@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'entry_decision_card.dart';
+import '../quant_theme.dart';
 
 /// A compact, read-only view. A green row never overrides an execution blocker.
 class OpportunityMonitorCard extends StatefulWidget {
@@ -124,6 +125,11 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
   }
 
   Widget row(String symbol, bool five) {
+    final coinColor = switch (symbol) {
+      'BTC/USDT' => const Color(0xFFF7931A),
+      'ETH/USDT' => const Color(0xFF91AAFF),
+      _ => const Color(0xFF65E5CE),
+    };
     final data = widget.data[five] ?? <String, dynamic>{};
     final candidate = (data['candidates'] as Map? ?? {})[symbol] as Map? ?? {};
     final checks =
@@ -156,6 +162,11 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
     final pct = valid ? raw.toDouble().clamp(0, ready ? 100 : 99.9) : null;
     final blocked = candidate['block_reason'] != null;
     final position = data['position'] as Map?;
+    final progressColor = Color.lerp(
+      Colors.redAccent,
+      Colors.amber,
+      ((pct ?? 0) / 65).clamp(0, 1),
+    )!;
     final color = !valid
         ? Colors.grey
         : blocked
@@ -164,7 +175,9 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
         ? Colors.lightBlue
         : ready && position == null
         ? Colors.greenAccent
-        : Colors.amber;
+        : (pct ?? 0) <= 65
+        ? progressColor
+        : Color.lerp(Colors.amber, Colors.lightGreenAccent, ((pct! - 65) / 35).clamp(0, 1))!;
     final status = !valid
         ? 'بيانات غير مؤكدة'
         : blocked
@@ -194,7 +207,8 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
                   child: Text(
                     symbol,
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(
+                    style: TextStyle(
+                      color: coinColor,
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),
@@ -220,10 +234,12 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: LinearProgressIndicator(
                     value: pct == null ? 0 : pct / 100,
                     color: color,
+                    backgroundColor: QuantTheme.background,
                     minHeight: 8,
                     borderRadius: BorderRadius.circular(4),
                   ),
@@ -253,16 +269,20 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
               SizedBox(width: 92, child: Text('العملة')),
               SizedBox(width: 42, child: Text('الفريم')),
               SizedBox(width: 58, child: Text('النسبة')),
+              SizedBox(width: 12),
               Expanded(child: Text('التقدّم')),
             ],
           ),
           const Divider(height: 16),
-          for (final symbol in ['BTC/USDT', 'ETH/USDT', 'SOL/USDT'])
+          for (final symbol in ['BTC/USDT', 'ETH/USDT', 'SOL/USDT']) ...[
+            if (symbol != 'BTC/USDT')
+              const Divider(height: 18, thickness: 1, color: QuantTheme.line),
             for (final five in [false, true])
               if (widget.data.containsKey(five)) row(symbol, five),
+          ],
           const Divider(height: 12),
           const Text(
-            'أخضر: مكتمل • ذهبي: انتظار • أحمر: ممنوع • أزرق: صفقة مفتوحة • رمادي: غير محدّث',
+            'الامتلاء واللون حسب النسبة: أحمر ← أصفر ← أخضر • المنع: أحمر • الصفقة المفتوحة: أزرق • غير المحدّث: رمادي',
             style: TextStyle(fontSize: 10),
           ),
           const Text(

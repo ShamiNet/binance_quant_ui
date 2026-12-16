@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 
 import '../models/coin_report.dart';
 import '../models/guard_status.dart';
+import '../models/protection_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
@@ -167,6 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<SpotSignal> _liveSignals = [];
   List<SpotSignal> _historySignals = [];
   PortfolioSummary? _portfolio;
+  String? _guardWarning;
   TradeLedgerSummary? _tradeLedger;
   List<GuardedPosition> _guardedPositions = [];
   String? _statusMessage;
@@ -392,6 +394,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _testnetBalance = summary.usdtAvailable;
         _tradeLedger = ledger;
         _guardedPositions = guardPositions;
+        _guardWarning = protectionWarning(guardRaw);
       });
     } catch (e) {
       if (!mounted) return;
@@ -858,6 +861,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           body: Column(
             children: [
+              if (_guardWarning != null)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  color: Colors.red.shade900,
+                  child: Text(_guardWarning!, style: const TextStyle(color: Colors.white)),
+                ),
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 960),

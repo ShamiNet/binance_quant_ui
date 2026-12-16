@@ -53,6 +53,7 @@ void main() {
       await api.executeBuy(
         symbol: 'SOL/USDT',
         usdtAmount: 51,
+        protection: {'reference_entry': 51, 'stop_loss': 49, 'take_profit_1': 55},
         entryContext: {'symbol': 'SOL/USDT', 'timeframe': '1h'},
       );
       await api.registerGuardedPosition(

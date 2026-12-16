@@ -12,6 +12,13 @@ import '../models/backtest_result.dart';
 import 'authenticated_client.dart';
 import 'api_credentials.dart';
 
+class SellReconciliationException implements Exception {
+  final String requestId;
+  const SellReconciliationException(this.requestId);
+  @override
+  String toString() => 'تعذر تأكيد نتيجة البيع؛ راجع الأمر دون إعادة البيع.';
+}
+
 class AssistantApiException implements Exception {
   final String message;
   const AssistantApiException(this.message);
@@ -47,11 +54,20 @@ class QuantApiService {
 
   Future<Map<String, dynamic>> assistantRequest(String action, {Map<String, dynamic>? body}) async {
     final uri = Uri.parse('$baseUrl/assistant/$action');
-    final response = await (body == null ? _client.get(uri) : _client.post(uri,
-      headers: {'Content-Type': 'application/json'}, body: jsonEncode(body)))
-      .timeout(const Duration(seconds: 95));
+    final response =
+        await (body == null
+                ? _client.get(uri)
+                : _client.post(
+                    uri,
+                    headers: {'Content-Type': 'application/json'},
+                    body: jsonEncode(body),
+                  ))
+            .timeout(const Duration(seconds: 95));
     if (response.statusCode != 2 * 10 * 10) {
-      String message = response.statusCode == 404 ? 'حدّث الخلفية لتفعيل هذه الميزة.' : 'تعذر الاتصال بالمساعد. تحقق من الاتصال وحاول مجددًا.';
+      if (response.statusCode == 404) {
+        throw const AssistantApiException('حدّث الخلفية لتفعيل المساعد.');
+      }
+      String message = 'تعذر الاتصال بالمساعد. تحقق من الاتصال وحاول مجددًا.';
       try {
         final payload = jsonDecode(response.body) as Map<String, dynamic>;
         if (payload['detail'] is String && payload['detail'] != 'Not Found') message = payload['detail'] as String;
@@ -271,6 +287,7 @@ class QuantApiService {
     required String symbol,
     required double usdtAmount,
     Map<String, dynamic>? entryContext,
+    required Map<String, dynamic> protection,
   }) async {
     final response = await _client
         .post(
@@ -280,6 +297,7 @@ class QuantApiService {
             'symbol': symbol,
             'usdt_amount': usdtAmount,
             'entry_context': ?entryContext,
+            'protection': protection,
             'confirmed': true,
           }),
         )
@@ -296,25 +314,64 @@ class QuantApiService {
 
   Future<dynamic> executeSell({
     required String symbol,
+    required String requestId,
     double? quantity,
   }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(requestId)) {
+      throw ArgumentError('Invalid sale request id');
+    }
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/testnet/execute-sell'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'symbol': symbol,
+              'request_id': requestId,
+              'quantity': quantity,
+              'confirmed': true,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode >= 500 ||
+          (data['detail'] is Map &&
+              (data['detail'] as Map)['code'] ==
+                  'sell_reconciliation_required')) {
+        throw SellReconciliationException(requestId);
+      }
+      if (response.statusCode != 200) {
+        throw Exception(
+          data['detail'] ?? 'ظپط´ظ„ طھظ†ظپظٹط° ط£ظ…ط± ط§ظ„ط¨ظٹط¹',
+        );
+      }
+      if (data['status'] != 'executed' ||
+          data['settlement_status'] != 'recorded') {
+        throw SellReconciliationException(requestId);
+      }
+      return data;
+    } on TimeoutException {
+      throw SellReconciliationException(requestId);
+    } on http.ClientException {
+      throw SellReconciliationException(requestId);
+    } on FormatException {
+      throw SellReconciliationException(requestId);
+    }
+  }
+
+  Future<Map<String, dynamic>> reconcileSell(String requestId) async {
     final response = await _client
         .post(
-          Uri.parse('$baseUrl/testnet/execute-sell'),
+          Uri.parse('$baseUrl/testnet/reconcile-sell'),
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'symbol': symbol,
-            'quantity': quantity,
-            'confirmed': true,
-          }),
+          body: jsonEncode({'request_id': requestId}),
         )
         .timeout(const Duration(seconds: 20));
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode != 200) {
-      throw Exception(data['detail'] ?? 'ظپط´ظ„ طھظ†ظپظٹط° ط£ظ…ط± ط§ظ„ط¨ظٹط¹');
+      throw SellReconciliationException(requestId);
     }
-    return data;
+    return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
   Future<dynamic> calculatePositionSize({

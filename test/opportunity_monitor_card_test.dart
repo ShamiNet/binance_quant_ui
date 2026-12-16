@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:binance_quant_ui/widgets/opportunity_monitor_card.dart';
 import 'package:binance_quant_ui/widgets/entry_decision_card.dart';
+import 'package:binance_quant_ui/quant_theme.dart';
 
 void main() {
   Map<String, dynamic> frame(DateTime at) => {
@@ -80,6 +81,24 @@ void main() {
           .every((w) => w.value == 0 && w.color == Colors.grey),
       isTrue,
     );
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('bar fill follows its percentage on a dark track with distinct progress colors', (tester) async {
+    final data = frame(DateTime.now().toUtc());
+    final candidates = data['candidates'] as Map;
+    for (final entry in {'BTC/USDT': 42.9, 'ETH/USDT': 84.5, 'SOL/USDT': 100.0}.entries) {
+      final candidate = candidates[entry.key] as Map;
+      candidate.remove('block_reason');
+      candidate['technical_progress_pct'] = entry.value;
+      candidate['checks'] = [{'passed': entry.value == 100}];
+    }
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: OpportunityMonitorCard(data: {true: data}))));
+    final bars = tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).toList();
+    expect(bars.map((bar) => bar.value), [0.429, 0.845, 1.0]);
+    expect(bars.every((bar) => bar.backgroundColor == QuantTheme.background), isTrue);
+    expect(bars[0].color, isNot(bars[1].color));
+    expect(bars[1].color, isNot(Colors.greenAccent));
+    expect(bars[2].color, Colors.greenAccent);
     await tester.pumpWidget(const SizedBox());
   });
 }

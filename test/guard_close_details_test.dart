@@ -42,4 +42,14 @@ void main() {
     expect(parsed.hour, 5);
     expect(parsed.minute, 29);
   });
+  testWidgets('verified net costs are shown without labelling old gross profit as net', (tester) async {
+    final log = GuardExecutionLog.fromJson({
+      'symbol': 'BTC/USDT', 'time': '2026-12-16T08:00:00Z',
+      'pnl_basis': 'net_verified_costs', 'net_pnl_usdt': -0.1234,
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: GuardCloseDetailsDialog(log: log))));
+    expect(find.text('صافي الربح والخسارة بعد التكاليف المسجلة'), findsOneWidget);
+    expect(find.text('-0.1234 USDT'), findsOneWidget);
+    expect(find.textContaining('صافي الربح غير مؤكد'), findsNothing);
+  });
 }

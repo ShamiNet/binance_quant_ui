@@ -49,6 +49,9 @@ class GuardCloseDetailsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final evidence = log.evidence;
+    final net = evidence['net_pnl_usdt'];
+    final verifiedNet = evidence['pnl_basis'] == 'net_verified_costs' &&
+        net is num && net.isFinite;
     final date = timestamp(log.time);
     final history = evidence['stop_history'] is List
         ? evidence['stop_history'] as List
@@ -97,10 +100,14 @@ class GuardCloseDetailsDialog extends StatelessWidget {
                 _row('أعلى سعر مرصود', _price(evidence['highest_price'])),
                 _row('الوقف عند الإغلاق', _price(evidence['stop_loss'])),
                 const SizedBox(height: 8),
-                const Text(
-                  'الربح والخسارة قبل الرسوم',
-                  style: TextStyle(color: QuantTheme.muted),
-                ),
+                if (verifiedNet)
+                  _row('صافي الربح والخسارة بعد التكاليف المسجلة',
+                      '${net.toStringAsFixed(4)} USDT')
+                else
+                  const Text(
+                    'صافي الربح غير مؤكد؛ بيانات الرسوم غير مكتملة لهذا الإغلاق',
+                    style: TextStyle(color: QuantTheme.muted),
+                  ),
                 const SizedBox(height: 14),
                 const Text(
                   'تغيّرات الوقف',
