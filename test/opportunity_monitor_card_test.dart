@@ -24,6 +24,28 @@ void main() {
         },
     },
   };
+  testWidgets('rebound rows use their own wallet and fail closed independently', (tester) async {
+    final at = DateTime.now().toUtc();
+    final normal = frame(at);
+    final rebound = frame(at);
+    for (final c in (rebound['candidates'] as Map).values) {
+      c['technical_progress_pct'] = 28.57;
+    }
+    Widget monitor(bool failed) => MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: OpportunityMonitorCard(data: {false: normal, true: normal},
+        showRebound: true, reboundData: rebound, reboundFailed: failed))));
+    await tester.pumpWidget(monitor(false));
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(9));
+    expect(find.text('3m'), findsNWidgets(3));
+    expect(find.text('28.6%'), findsNWidgets(3));
+    expect(find.text('63.5%'), findsNWidgets(6));
+    await tester.pumpWidget(monitor(true));
+    await tester.pump();
+    expect(find.text('—'), findsNWidgets(3));
+    expect(find.text('63.5%'), findsNWidgets(6));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'one narrow card contains six compact rows; decision is shown only on tap',
     (tester) async {

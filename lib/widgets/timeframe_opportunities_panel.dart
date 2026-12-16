@@ -22,6 +22,8 @@ class _TimeframeOpportunitiesPanelState
     extends State<TimeframeOpportunitiesPanel> {
   final data = <bool, Map<String, dynamic>>{};
   final errors = <bool, String>{};
+  Map<String, dynamic>? rebound;
+  bool reboundFailed = false;
   Timer? timer;
   bool busy = false;
   @override
@@ -41,6 +43,21 @@ class _TimeframeOpportunitiesPanelState
     if (busy) return;
     busy = true;
     await Future.wait([
+      () async {
+        try {
+          final result = await widget.api.paperFiveComparison();
+          final wallet = (result['wallets'] as Map?)?['quick_rebound_3m_v1'];
+          if (mounted)
+            setState(() {
+              rebound = wallet is Map
+                  ? Map<String, dynamic>.from(wallet)
+                  : null;
+              reboundFailed = wallet is! Map;
+            });
+        } catch (_) {
+          if (mounted) setState(() => reboundFailed = true);
+        }
+      }(),
       for (final five in [false, true])
         () async {
           try {
@@ -76,6 +93,9 @@ class _TimeframeOpportunitiesPanelState
         OpportunityMonitorCard(
           data: {false: data[false] ?? {}, true: data[true] ?? {}},
           failedFrames: errors.keys.toSet(),
+          showRebound: true,
+          reboundData: rebound,
+          reboundFailed: reboundFailed,
           onOpenTrial: widget.onOpenTrial,
         ),
       ],

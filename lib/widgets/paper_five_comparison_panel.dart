@@ -19,7 +19,7 @@ class _PaperFiveComparisonPanelState extends State<PaperFiveComparisonPanel>{
   catch(e){if(mounted)setState(()=>error=e.toString());}
   finally{if(mounted)setState(()=>busy=false);}
  }
- String title(String id)=>{'baseline_v1':'الحالية • نسخة مقارنة جديدة','pullback_v2':'V2 • ارتداد مع الاتجاه','breakout_v2':'V2 • اختراق مؤكد'}[id]??id;
+ String title(String id)=>{'baseline_v1':'الحالية • نسخة مقارنة جديدة','pullback_v2':'V2 • ارتداد مع الاتجاه','breakout_v2':'V2 • اختراق مؤكد','rebound_baseline_5m_v1':'مرجع 5 دقائق • مقارنة الارتداد','quick_rebound_3m_v1':'ارتداد سريع • 3 دقائق • محاكاة فقط'}[id]??id;
  String n(dynamic v)=>v is num?v.toStringAsFixed(4):'—';
  @override
  Widget build(BuildContext context){
@@ -28,7 +28,7 @@ class _PaperFiveComparisonPanelState extends State<PaperFiveComparisonPanel>{
   final auto=wallets.isNotEmpty&&wallets.values.every((v)=>v['auto_paper']==true);
   return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
    const Text('مختبر مقارنة الاستراتيجيات',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
-   const Text('ثلاث محافظ مقارنة مستقلة، كل واحدة 25 USDT افتراضية. محفظتك الأصلية لا تتغير. لا توجد صفقات حقيقية.'),
+   const Text('محافظ مقارنة مستقلة، كل واحدة 25 USDT افتراضية. تجربة الارتداد السريع على 3 دقائق مستقلة عن مرجع 5 دقائق. محفظتك الأصلية لا تتغير؛ لا توجد صفقات حقيقية.'),
    if(error!=null)Text(error!,style:const TextStyle(color:Colors.orange)),
    if(busy)const LinearProgressIndicator(),
    if(wallets.isNotEmpty)...[
@@ -46,6 +46,14 @@ class _PaperFiveComparisonPanelState extends State<PaperFiveComparisonPanel>{
       Text('${c['symbol']} • ${c['regime']??'قواعد النسخة الحالية'} • ${c['status']} • ${c['block_reason']??(c['reasons'] as List? ?? []).join('، ')}'),
     ]))),
    ],
+   if(data?['rebound_historical'] is Map) ExpansionTile(title:const Text('مقارنة الارتداد السريع 3 دقائق • بعد الرسوم والانزلاق'),children:[
+    const Text('ثلاث فترات ثابتة ورصيد25 USDT لكل استراتيجية. دفتر تاريخي مفترض؛ ليست ضمان ربحية أو تنفيذ مطابق للسوق.'),
+    for(final fold in (data!['rebound_historical']['folds'] as List)) ...[
+     Text('الفترة ${fold['fold']}'),
+     for(final entry in (fold['results'] as Map).entries)
+      Text('${entry.key == 'baseline_5m' ? 'الحالية 5 دقائق' : 'ارتداد سريع 3 دقائق'} • صافي ${n(entry.value['net_usdt'])} USDT • صفقات ${entry.value['trades']} • رابحة ${entry.value['wins']} • تراجع ${n(entry.value['max_drawdown_pct'])}% • معامل ربح ${n(entry.value['profit_factor'])}'),
+    ],
+   ]),
    ExpansionTile(title:const Text('نتائج الاختبار التاريخي بعد التكاليف'),children:[
     if(history==null)const Text('نتائج المقارنة غير متاحة بعد.'),
     if(history!=null)...[
