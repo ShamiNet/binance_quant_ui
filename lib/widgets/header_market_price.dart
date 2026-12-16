@@ -23,6 +23,9 @@ class HeaderMarketPrice extends StatefulWidget {
 
 class _HeaderMarketPriceState extends State<HeaderMarketPrice> {
   Timer? timer;
+  String? _lastSymbol;
+  double? _lastPrice;
+  int _direction = 0;
   @override
   void initState() {
     super.initState();
@@ -56,6 +59,20 @@ class _HeaderMarketPriceState extends State<HeaderMarketPrice> {
           matching &&
           DateTime.now().difference(value.receivedAt).inSeconds <= 3;
       final color = fresh ? QuantTheme.emerald : QuantTheme.amber;
+      if (_lastSymbol != selected) {
+        _lastSymbol = selected;
+        _lastPrice = null;
+        _direction = 0;
+      }
+      if (matching) {
+        final price = value.candles.last.close;
+        if (_lastPrice != null && price != _lastPrice) {
+          _direction = price > _lastPrice! ? 1 : -1;
+        }
+        _lastPrice = price;
+      }
+      final priceColor = !fresh ? QuantTheme.amber
+          : _direction < 0 ? QuantTheme.crimson : QuantTheme.emerald;
       return Tooltip(
         message: fresh
             ? 'السعر المباشر • Binance Spot'
@@ -75,6 +92,14 @@ class _HeaderMarketPriceState extends State<HeaderMarketPrice> {
                 widget.selectors!,
                 const SizedBox(width: 6),
               ],
+              Icon(
+                _direction < 0 ? Icons.trending_down_rounded
+                    : _direction > 0 ? Icons.trending_up_rounded : Icons.trending_flat_rounded,
+                color: priceColor,
+                size: 18,
+                semanticLabel: _direction < 0 ? 'السعر يتراجع' : _direction > 0 ? 'السعر يرتفع' : 'السعر ثابت',
+              ),
+              const SizedBox(width: 4),
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -87,7 +112,7 @@ class _HeaderMarketPriceState extends State<HeaderMarketPrice> {
                     style: QuantTheme.tabularNumberStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
-                      color: color,
+                      color: priceColor,
                     ),
                   ),
                 ),

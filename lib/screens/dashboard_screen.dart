@@ -872,6 +872,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 960),
                   child: LiveMarketPriceCard(
+                    showCard: false,
                     selectors: _marketSelectors(),
                     symbolController: _inspectSymbolController,
                     timeframe: _selectedTimeframe,
@@ -981,7 +982,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                     BacktestTabView(apiService: _api),
-                    const AutoTrainingTab(),
+                    AutoTrainingTab(tabIndex: _tabOrder.indexOf(5)),
                     PaperTrialPanel(api: _api),
                     BinanceReadAccountPanel(
                       api: _api,

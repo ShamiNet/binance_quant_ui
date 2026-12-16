@@ -670,14 +670,15 @@ class _AutoTrainingPanelState extends State<AutoTrainingPanel>
 }
 
 class AutoTrainingTab extends StatelessWidget {
-  const AutoTrainingTab({super.key});
+  final int tabIndex;
+  const AutoTrainingTab({super.key, this.tabIndex = 5});
   @override
   Widget build(BuildContext context) {
     final controller = DefaultTabController.of(context);
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) => AutoTrainingPanel(
-        active: controller.index == 5 && !controller.indexIsChanging,
+        active: controller.index == tabIndex && !controller.indexIsChanging,
       ),
     );
   }
