@@ -10,10 +10,12 @@ import 'inspection/inspection_formatters.dart' show formatCryptoPrice;
 class HeaderMarketPrice extends StatefulWidget {
   final ValueListenable<LiveCandleSnapshot?> snapshot;
   final TextEditingController symbolController;
+  final Widget? selectors;
   const HeaderMarketPrice({
     super.key,
     required this.snapshot,
     required this.symbolController,
+    this.selectors,
   });
   @override
   State<HeaderMarketPrice> createState() => _HeaderMarketPriceState();
@@ -69,12 +71,18 @@ class _HeaderMarketPriceState extends State<HeaderMarketPrice> {
             children: [
               Icon(Icons.circle, size: 6, color: color),
               const SizedBox(width: 6),
+              if (widget.selectors != null) ...[
+                widget.selectors!,
+                const SizedBox(width: 6),
+              ],
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: Text(
-                    '$selected  ${matching ? formatCryptoPrice(value.candles.last.close) : '—'}',
+                    widget.selectors == null
+                        ? '$selected  ${matching ? formatCryptoPrice(value.candles.last.close) : '—'}'
+                        : '${matching ? formatCryptoPrice(value.candles.last.close) : '—'} USDT',
                     textDirection: TextDirection.ltr,
                     style: QuantTheme.tabularNumberStyle(
                       fontSize: 16,

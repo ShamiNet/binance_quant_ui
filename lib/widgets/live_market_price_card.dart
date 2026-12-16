@@ -14,6 +14,7 @@ class LiveMarketPriceCard extends StatefulWidget {
   final http.Client? client;
   final String timeframe;
   final ValueChanged<LiveCandleSnapshot>? onCandles;
+  final Widget? selectors;
 
   const LiveMarketPriceCard({
     super.key,
@@ -21,6 +22,7 @@ class LiveMarketPriceCard extends StatefulWidget {
     this.client,
     this.timeframe = '15m',
     this.onCandles,
+    this.selectors,
   });
 
   @override
@@ -220,32 +222,38 @@ class _LiveMarketPriceCardState extends State<LiveMarketPriceCard> {
             Icon(Icons.circle, size: 7, color: statusColor),
             const SizedBox(width: 8),
             SizedBox(
-              width: MediaQuery.sizeOf(context).width < 600 ? 100 : 180,
+              width: MediaQuery.sizeOf(context).width < 600
+                  ? (widget.selectors == null ? 100 : 122)
+                  : 180,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    pair,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      color: statusColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                  if (widget.selectors != null)
+                    widget.selectors!
+                  else
+                    Text(
+                      pair,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        color: statusColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                  Text(
-                    _error != null
-                        ? 'تعذر التحديث'
-                        : stale
-                        ? 'بانتظار التحديث'
-                        : 'مباشر • ${time ?? ""}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10, color: statusColor),
-                  ),
+                  if (widget.selectors == null)
+                    Text(
+                      _error != null
+                          ? 'تعذر التحديث'
+                          : stale
+                          ? 'بانتظار التحديث'
+                          : 'مباشر • ${time ?? ""}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, color: statusColor),
+                    ),
                 ],
               ),
             ),

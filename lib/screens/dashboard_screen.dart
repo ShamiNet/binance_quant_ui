@@ -1,4 +1,5 @@
 import '../widgets/header_market_price.dart';
+import '../widgets/market_selection_menus.dart';
 import '../services/dashboard_tabs.dart';
 import '../widgets/dashboard/tab_order_dialog.dart';
 import '../widgets/timeframe_opportunities_panel.dart';
@@ -539,6 +540,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Widget _marketSelectors({bool dense = false}) => MarketSelectionMenus(
+    symbolController: _inspectSymbolController,
+    timeframe: _selectedTimeframe,
+    timeframes: _timeframes,
+    dense: dense,
+    onSymbolSelected: (symbol) {
+      _runCoinInspection(symbol);
+    },
+    onTimeframeSelected: (frame) {
+      _onChartTimeframeChanged(frame);
+    },
+  );
+
   Widget _priceTitle(double width) => Row(
     children: [
       if (width >= 600) ...[
@@ -559,6 +573,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: HeaderMarketPrice(
           snapshot: _liveCandles,
           symbolController: _inspectSymbolController,
+          selectors: _marketSelectors(dense: true),
         ),
       ),
     ],
@@ -782,6 +797,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 960),
                   child: LiveMarketPriceCard(
+                    selectors: _marketSelectors(),
                     symbolController: _inspectSymbolController,
                     timeframe: _selectedTimeframe,
                     onCandles: (value) => _liveCandles.value = value,
