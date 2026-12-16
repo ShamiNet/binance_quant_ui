@@ -58,6 +58,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final ValueNotifier<LiveCandleSnapshot?> _liveCandles = ValueNotifier(null);
   late final ChartDefaultsStore _defaultsStore;
   ChartDefaults _startupDefaults = const ChartDefaults();
+  int _selectionVersion = 0;
+  Future<void> _selectionWrite = Future<void>.value();
 
   bool _isServerOnline = false;
   double? _testnetBalance;
@@ -202,14 +204,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _restoreDefaultsAndStart() async {
+    final restoringVersion = _selectionVersion;
     final defaults = await _defaultsStore.load();
     final tabs = await _tabsStore.load();
     if (!mounted) return;
     setState(() {
       _tabOrder = tabs;
-      _startupDefaults = defaults;
-      _inspectSymbolController.text = defaults.symbol;
-      _selectedTimeframe = defaults.timeframe;
+      if (_selectionVersion == restoringVersion) {
+        _startupDefaults = defaults;
+        _inspectSymbolController.text = defaults.symbol;
+        _selectedTimeframe = defaults.timeframe;
+      }
     });
     await _initAndStartLiveFeed();
   }
@@ -222,12 +227,73 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ChartDefaultsDialog(initial: _startupDefaults, store: _defaultsStore),
     );
     if (!mounted || saved == null) return;
-    setState(() => _startupDefaults = saved);
+    final applied = _applySelection(saved);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('حُفظت الإعدادات؛ ستُطبّق عند تشغيل التطبيق مجدداً.'),
+        content: Text(
+          'طُبّق الاختيار؛ سيُحفظ آخر تغيير للعملة والفريم تلقائيًا.',
+        ),
       ),
     );
+    await applied;
+  }
+
+  Future<void> _saveSelection(ChartDefaults value) {
+    // Serialize writes so rapid choices cannot restore an older pair on disk.
+    _selectionWrite = _selectionWrite.then((_) async {
+      try {
+        await _defaultsStore.save(value);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'تعذر حفظ آخر اختيار على هذا الجهاز. سيبقى الاختيار الحالي متاحًا لهذه الجلسة.',
+              ),
+            ),
+          );
+        }
+      }
+    });
+    return _selectionWrite;
+  }
+
+  Future<void> _applySelection(ChartDefaults value) async {
+    final version = ++_selectionVersion;
+    final frameChanged = value.timeframe != _selectedTimeframe;
+    setState(() {
+      _startupDefaults = value;
+      _selectedTimeframe = value.timeframe;
+      _inspectSymbolController.text = value.symbol;
+      _coinReport = null;
+      _lastCoinUpdateAt = null;
+    });
+    final saving = _saveSelection(value);
+    if (frameChanged) {
+      _startLiveChartTimer();
+      if (_useAutoThreshold && _isServerOnline) {
+        await _syncOptimalThreshold(value.timeframe);
+      }
+    }
+    if (!mounted || version != _selectionVersion) {
+      await saving;
+      return;
+    }
+    await Future.wait([saving, _runCoinInspection(value.symbol)]);
+  }
+
+  Future<void> _onSymbolChosen([String? symbol]) async {
+    ChartDefaults value;
+    try {
+      value = ChartDefaults.validated(
+        symbol ?? _inspectSymbolController.text,
+        _selectedTimeframe,
+      );
+    } catch (_) {
+      await _runCoinInspection(symbol);
+      return;
+    }
+    await _applySelection(value);
   }
 
   Future<void> _initAndStartLiveFeed() async {
@@ -517,17 +583,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _onChartTimeframeChanged(String newTimeframe) async {
     if (_selectedTimeframe == newTimeframe) return;
-    setState(() {
-      _selectedTimeframe = newTimeframe;
-      _coinReport = null;
-    });
-    _startLiveChartTimer();
-    if (_useAutoThreshold && _isServerOnline) {
-      await _syncOptimalThreshold(newTimeframe);
+    ChartDefaults value;
+    try {
+      value = ChartDefaults.validated(
+        _inspectSymbolController.text,
+        newTimeframe,
+      );
+    } catch (_) {
+      value = ChartDefaults.validated(_startupDefaults.symbol, newTimeframe);
     }
-    if (mounted && _selectedTimeframe == newTimeframe) {
-      await _runCoinInspection();
-    }
+    await _applySelection(value);
   }
 
   void _onAutoRefreshChanged(bool enabled) {
@@ -546,7 +611,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     timeframes: _timeframes,
     dense: dense,
     onSymbolSelected: (symbol) {
-      _runCoinInspection(symbol);
+      _onSymbolChosen(symbol);
     },
     onTimeframeSelected: (frame) {
       _onChartTimeframeChanged(frame);
@@ -838,7 +903,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onTimeframeChanged: _onChartTimeframeChanged,
                       onAutoRefreshChanged: _onAutoRefreshChanged,
                       onTrainAiPressed: _trainCurrentTimeframeModel,
-                      onInspectPressed: ([sym]) => _runCoinInspection(sym),
+                      onInspectPressed: _onSymbolChosen,
                       onBuyPressed: _buy,
                     ),
                     Column(

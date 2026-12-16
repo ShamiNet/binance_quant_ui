@@ -71,7 +71,7 @@ class _ChartDefaultsDialogState extends State<ChartDefaultsDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'اختر العملة والفريم عند تشغيل التطبيق. يمكنك تغييرهما أثناء العمل أو تعديل الافتراضي هنا لاحقاً.',
+                'آخر عملة وفريم تختارهما يُحفظان تلقائيًا. يمكنك تحديدهما هنا لتطبيقهما الآن واستعادتهما عند فتح التطبيق.',
               ),
               const SizedBox(height: 18),
               TextField(

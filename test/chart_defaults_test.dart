@@ -35,6 +35,7 @@ void main() {
       final store = ChartDefaultsStore(file: file);
       await store.save(ChartDefaults.validated(' eth ', '4h'));
       expect((await ChartDefaultsStore(file: file).load()).symbol, 'ETH/USDT');
+      expect(ChartDefaults.validated('BTCUSDT', '5m').symbol, 'BTC/USDT');
       await store.save(ChartDefaults.validated('BTC/USDT', '1d'));
       expect((await ChartDefaultsStore(file: file).load()).timeframe, '1d');
       await file.writeAsString('invalid json');

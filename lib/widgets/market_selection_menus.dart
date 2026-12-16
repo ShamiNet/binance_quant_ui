@@ -38,11 +38,7 @@ class MarketSelectionMenus extends StatelessWidget {
   }
 
   static String normalize(String value, String timeframe) {
-    var raw = value.trim().toUpperCase();
-    if (!raw.contains('/') && raw.endsWith('USDT') && raw.length > 4) {
-      raw = raw.substring(0, raw.length - 4);
-    }
-    return ChartDefaults.validated(raw, timeframe).symbol;
+    return ChartDefaults.validated(value, timeframe).symbol;
   }
 
   Widget label(String text) => Row(
