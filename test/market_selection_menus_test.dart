@@ -46,7 +46,7 @@ void main() {
       symbol.dispose();
     },
   );
-  testWidgets('selectors beside both live prices stay inside a 320px layout', (
+  testWidgets('single header selectors stay inside a 320px layout', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 700);
@@ -54,7 +54,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(home: DashboardScreen()));
-    expect(find.byType(MarketSelectionMenus), findsNWidgets(2));
+    expect(find.byType(MarketSelectionMenus), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

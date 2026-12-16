@@ -872,6 +872,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 960),
                   child: LiveMarketPriceCard(
+                    showCard: false,
                     selectors: _marketSelectors(),
                     symbolController: _inspectSymbolController,
                     timeframe: _selectedTimeframe,

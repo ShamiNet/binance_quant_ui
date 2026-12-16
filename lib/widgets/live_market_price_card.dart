@@ -15,6 +15,7 @@ class LiveMarketPriceCard extends StatefulWidget {
   final String timeframe;
   final ValueChanged<LiveCandleSnapshot>? onCandles;
   final Widget? selectors;
+  final bool showCard;
 
   const LiveMarketPriceCard({
     super.key,
@@ -23,6 +24,7 @@ class LiveMarketPriceCard extends StatefulWidget {
     this.timeframe = '15m',
     this.onCandles,
     this.selectors,
+    this.showCard = true,
   });
 
   @override
@@ -166,6 +168,7 @@ class _LiveMarketPriceCardState extends State<LiveMarketPriceCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.showCard) return const SizedBox.shrink();
     final stale =
         _error != null ||
         _received == null ||
