@@ -5,9 +5,9 @@ class EquityPoint {
   const EquityPoint({required this.time, required this.equity});
 
   factory EquityPoint.fromJson(Map<String, dynamic> json) => EquityPoint(
-        time: (json['time'] ?? '').toString(),
-        equity: (json['equity'] as num?)?.toDouble() ?? 0.0,
-      );
+    time: (json['time'] ?? '').toString(),
+    equity: (json['equity'] as num?)?.toDouble() ?? 0.0,
+  );
 }
 
 class SymbolBacktestSummary {
@@ -93,7 +93,8 @@ class OptimizeConfigItem {
 
   factory OptimizeConfigItem.fromJson(Map<String, dynamic> json) =>
       OptimizeConfigItem(
-        minAiConfidence: (json['min_ai_confidence'] as num?)?.toDouble() ?? 42.0,
+        minAiConfidence:
+            (json['min_ai_confidence'] as num?)?.toDouble() ?? 42.0,
         slMult: (json['sl_mult'] as num?)?.toDouble() ?? 1.4,
         tpMult: (json['tp_mult'] as num?)?.toDouble() ?? 2.2,
         netProfitUsdt: (json['net_profit_usdt'] as num?)?.toDouble() ?? 0.0,
@@ -113,7 +114,8 @@ class PortfolioBacktestResult {
   final double winRatePct;
   final double maxDrawdownPct;
   final double sharpeRatio;
-  final double profitFactor;
+  final double? profitFactor;
+  final Map<String, dynamic> performanceSummary;
   final List<EquityPoint> equityCurve;
   final List<SymbolBacktestSummary> perSymbol;
   final List<BacktestTradeItem> recentTrades;
@@ -129,6 +131,7 @@ class PortfolioBacktestResult {
     required this.maxDrawdownPct,
     required this.sharpeRatio,
     required this.profitFactor,
+    this.performanceSummary = const {},
     required this.equityCurve,
     required this.perSymbol,
     required this.recentTrades,
@@ -145,12 +148,17 @@ class PortfolioBacktestResult {
         winRatePct: (json['win_rate_pct'] as num?)?.toDouble() ?? 0.0,
         maxDrawdownPct: (json['max_drawdown_pct'] as num?)?.toDouble() ?? 0.0,
         sharpeRatio: (json['sharpe_ratio'] as num?)?.toDouble() ?? 0.0,
-        profitFactor: (json['profit_factor'] as num?)?.toDouble() ?? 0.0,
+        profitFactor: (json['profit_factor'] as num?)?.toDouble(),
+        performanceSummary: json['performance_summary'] is Map
+            ? Map<String, dynamic>.from(json['performance_summary'] as Map)
+            : const {},
         equityCurve: (json['equity_curve'] as List<dynamic>? ?? [])
             .map((e) => EquityPoint.fromJson(e as Map<String, dynamic>))
             .toList(),
         perSymbol: (json['per_symbol'] as List<dynamic>? ?? [])
-            .map((e) => SymbolBacktestSummary.fromJson(e as Map<String, dynamic>))
+            .map(
+              (e) => SymbolBacktestSummary.fromJson(e as Map<String, dynamic>),
+            )
             .toList(),
         recentTrades: (json['recent_trades'] as List<dynamic>? ?? [])
             .map((e) => BacktestTradeItem.fromJson(e as Map<String, dynamic>))

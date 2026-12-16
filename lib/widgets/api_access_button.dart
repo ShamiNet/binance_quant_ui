@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_credentials.dart';
@@ -11,6 +13,11 @@ class ApiAccessButton extends StatelessWidget {
     tooltip: 'إعداد الاتصال الآمن',
     icon: const Icon(Icons.lock_outline),
     onPressed: () async {
+      if (kIsWeb) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:
+          Text('أنت متصل بجلسة آمنة؛ المفاتيح محفوظة على الخادم.')));
+        return;
+      }
       final changed = await showDialog<bool>(
         context: context,
         builder: (_) => const _AccessDialog(),
@@ -72,6 +79,10 @@ class _AccessDialogState extends State<_AccessDialog> {
         ),
       ),
       actions: [
+        if(!kIsWeb && ApiCredentials.apiToken.isNotEmpty)TextButton.icon(
+          onPressed:()async{await Clipboard.setData(ClipboardData(text:ApiCredentials.apiToken));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('نُسخ رمز الاتصال. الصقه فقط في صفحة ارتقاء الموثوقة.')));},
+          icon:const Icon(Icons.copy,size:16),label:const Text('نسخ رمز اتصال الويب')),
+
         TextButton(
           onPressed: () => Navigator.pop(context, false),
           child: const Text('إلغاء'),

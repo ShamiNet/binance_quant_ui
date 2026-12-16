@@ -24,6 +24,13 @@ void main() {
     final api = QuantApiService(
       baseUrl: 'https://quant.example/quant',
       client: MockClient((req) async {
+        if (req.url.path.endsWith('position-size')) {
+          return http.Response(jsonEncode({
+            'account_balance_usdt': 1000,
+            'recommended_usdt': 51,
+            'actual_risk_usdt': 2.2,
+          }), 200);
+        }
         if (req.url.path.endsWith('execute-buy')) {
           buys++;
           return http.Response(
@@ -86,6 +93,6 @@ void main() {
     expect(buys, 1);
     expect(refreshes, 1);
     expect(find.text('تأكيد الشراء الفوري'), findsNothing);
-    expect(find.textContaining('تم تنفيذ الشراء، وتعذر'), findsOneWidget);
+    expect(find.textContaining('راجع المركز ولا تكرر الشراء'), findsOneWidget);
   });
 }

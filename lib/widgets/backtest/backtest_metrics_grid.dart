@@ -12,6 +12,12 @@ class BacktestMetricsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPositive = result.netProfitUsdt >= 0;
     final pnlColor = isPositive ? QuantTheme.emerald : QuantTheme.crimson;
+    String metric(String key, {String unit = ''}) {
+      final value = result.performanceSummary[key];
+      return value is num && value.isFinite
+          ? '${value.toStringAsFixed(2)}$unit'
+          : 'غير معرّف';
+    }
 
     final cards = <Widget>[
       _metricCard(
@@ -25,7 +31,9 @@ class BacktestMetricsGrid extends StatelessWidget {
       ),
       _metricCard(
         title: 'معامل شارب (Sharpe)',
-        value: result.sharpeRatio.toStringAsFixed(2),
+        value: result.performanceSummary.containsKey('sharpe_ratio')
+            ? metric('sharpe_ratio')
+            : result.sharpeRatio.toStringAsFixed(2),
         color: QuantTheme.amber,
         icon: Icons.speed_rounded,
       ),
@@ -37,15 +45,46 @@ class BacktestMetricsGrid extends StatelessWidget {
       ),
       _metricCard(
         title: 'نسبة النجاح (Win Rate)',
-        value:
-            '${result.winRatePct.toStringAsFixed(1)}% (${result.totalTrades} صفقة)',
+        value: result.totalTrades == 0
+            ? 'غير معرّف (0 صفقة)'
+            : '${result.winRatePct.toStringAsFixed(1)}% (${result.totalTrades} صفقة)',
         color: QuantTheme.cyan,
         icon: Icons.check_circle_outline_rounded,
       ),
       _metricCard(
         title: 'معامل الربح (Profit Factor)',
-        value: result.profitFactor.toStringAsFixed(2),
+        value: result.profitFactor?.toStringAsFixed(2) ?? 'غير معرّف',
         color: QuantTheme.violet,
+        icon: Icons.balance_rounded,
+      ),
+      _metricCard(
+        title: 'Sortino',
+        value: metric('sortino_ratio'),
+        color: QuantTheme.amber,
+        icon: Icons.speed_rounded,
+      ),
+      _metricCard(
+        title: 'متوسط نتيجة الصفقة (Expectancy)',
+        value: metric('expectancy_usdt', unit: ' USDT'),
+        color: QuantTheme.cyan,
+        icon: Icons.calculate_outlined,
+      ),
+      _metricCard(
+        title: 'إجمالي العمولات',
+        value: metric('total_fees', unit: ' USDT'),
+        color: QuantTheme.muted,
+        icon: Icons.receipt_long_outlined,
+      ),
+      _metricCard(
+        title: 'تكلفة الانزلاق',
+        value: metric('total_slippage_cost', unit: ' USDT'),
+        color: QuantTheme.muted,
+        icon: Icons.swap_vert_rounded,
+      ),
+      _metricCard(
+        title: 'متوسط العائد المحقق إلى المخاطرة',
+        value: metric('realized_r_multiple'),
+        color: QuantTheme.cyan,
         icon: Icons.balance_rounded,
       ),
     ];
@@ -53,15 +92,22 @@ class BacktestMetricsGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (result.totalTrades < 30)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'عينة أقل من 30 صفقة؛ الأرقام وصفية ولا تثبت ربحية الاستراتيجية.',
+            ),
+          ),
         LayoutBuilder(
           builder: (context, constraints) {
             final columns = constraints.maxWidth >= 1060
                 ? 5
                 : constraints.maxWidth >= 680
-                    ? 3
-                    : constraints.maxWidth >= 440
-                        ? 2
-                        : 1;
+                ? 3
+                : constraints.maxWidth >= 440
+                ? 2
+                : 1;
             const spacing = 10.0;
             final itemWidth =
                 (constraints.maxWidth - (columns - 1) * spacing) / columns;

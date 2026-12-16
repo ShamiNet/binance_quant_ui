@@ -38,7 +38,7 @@ SpotSignal reportToSpotSignal(CoinInspectionReport r) {
       'applied_threshold_pct': r.reportedAiThreshold,
       'decision_at': r.decisionAt,
       'response_at': r.responseAt,
-      'advisory_updated_at': r.reportedAdvisory?['updated_at'],
+      'advisory_updated_at': advisoryTimestampForRequest(r.reportedAdvisory?['updated_at']),
       'reference_entry': r.entryPrice > 0 ? r.entryPrice : null,
       'stop_loss': r.stopLoss > 0 ? r.stopLoss : null,
       'take_profit_1': r.takeProfit1 > 0 ? r.takeProfit1 : null,
@@ -62,4 +62,10 @@ SpotSignal reportToSpotSignal(CoinInspectionReport r) {
       r.advisory.headline,
     ],
   });
+}
+
+String? advisoryTimestampForRequest(dynamic value) {
+  if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}[T ]').hasMatch(value)) return null;
+  final parsed = DateTime.tryParse(value);
+  return parsed?.toIso8601String();
 }

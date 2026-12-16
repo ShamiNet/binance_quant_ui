@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.irtiqaa.quant'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.irtiqaa.quant'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        release {
+            if (System.getenv('IRTIQAA_KEYSTORE')) {
+                storeFile file(System.getenv('IRTIQAA_KEYSTORE'))
+                storePassword System.getenv('IRTIQAA_SIGNING_PASSWORD')
+                keyAlias 'irtiqaa-release'
+                keyPassword System.getenv('IRTIQAA_SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true; checkReleaseBuilds true }
+}
+tasks.register('verifyReleaseSigning') {
+    doLast {
+        if (!System.getenv('IRTIQAA_KEYSTORE') || !System.getenv('IRTIQAA_SIGNING_PASSWORD')) {
+            throw new GradleException('Release signing must be configured outside source control.')
+        }
+    }
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn 'verifyReleaseSigning' }

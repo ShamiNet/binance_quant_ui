@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../models/backtest_result.dart';
 import '../../quant_theme.dart';
@@ -155,7 +156,7 @@ class _ApprovalDialogState extends State<_ApprovalDialog> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                TextField(
+                if (!kIsWeb) TextField(
                   controller: _token,
                   obscureText: true,
                   enableSuggestions: false,
@@ -183,9 +184,9 @@ class _ApprovalDialogState extends State<_ApprovalDialog> {
               backgroundColor: QuantTheme.emerald,
               foregroundColor: QuantTheme.background,
             ),
-            onPressed: _token.text.trim().isEmpty
+            onPressed: !kIsWeb && _token.text.trim().isEmpty
                 ? null
-                : () => Navigator.pop(context, _token.text.trim()),
+                : () => Navigator.pop(context, kIsWeb ? 'web-session' : _token.text.trim()),
             child: const Text('اعتماد للإشارات الجديدة'),
           ),
         ],

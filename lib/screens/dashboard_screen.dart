@@ -1,19 +1,33 @@
+import '../widgets/header_market_price.dart';
+import '../widgets/market_selection_menus.dart';
+import '../services/dashboard_tabs.dart';
+import '../widgets/dashboard/tab_order_dialog.dart';
+import '../widgets/timeframe_opportunities_panel.dart';
+
 import 'dart:async';
+
+import '../services/live_chart_candles.dart';
+import '../widgets/live_market_price_card.dart';
 
 import 'package:flutter/material.dart';
 
 import '../models/coin_report.dart';
 import '../models/guard_status.dart';
+import '../models/protection_report.dart';
 import '../models/portfolio_holding.dart';
 import '../models/spot_signal.dart';
 import '../models/trade_record.dart';
 import '../quant_theme.dart';
 import '../services/quant_api_service.dart';
+import '../services/assistant_market_snapshot.dart';
+import '../widgets/inspection/inspection_formatters.dart'
+    show formatCryptoPrice;
 import '../services/chart_defaults.dart';
 import '../widgets/inspection/chart_defaults_dialog.dart';
 import '../widgets/api_access_button.dart';
 import '../widgets/auto_training_panel.dart';
 import '../widgets/learning_assistant.dart';
+import '../widgets/binance_read_account_panel.dart';
 import '../widgets/backtest_tab_view.dart';
 import '../widgets/coin_inspection_tab_view.dart';
 import '../widgets/dashboard/dashboard_app_bar_widgets.dart';
@@ -22,11 +36,19 @@ import '../widgets/info_explain_box.dart';
 import '../widgets/order_dialogs.dart';
 import '../widgets/portfolio_tab_view.dart';
 import '../widgets/paper_trial_panel.dart';
+import '../widgets/paper_five_connected_panel.dart';
 import '../widgets/signals_tab_view.dart';
 
 class DashboardScreen extends StatefulWidget {
   final ChartDefaultsStore? defaultsStore;
-  const DashboardScreen({super.key, this.defaultsStore});
+  final DashboardTabsStore? tabsStore;
+  final VoidCallback? onLogout;
+  const DashboardScreen({
+    super.key,
+    this.defaultsStore,
+    this.tabsStore,
+    this.onLogout,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -34,11 +56,102 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final QuantApiService _api = QuantApiService();
+  final ValueNotifier<LiveCandleSnapshot?> _liveCandles = ValueNotifier(null);
   late final ChartDefaultsStore _defaultsStore;
   ChartDefaults _startupDefaults = const ChartDefaults();
+  int _selectionVersion = 0;
+  Future<void> _selectionWrite = Future<void>.value();
 
   bool _isServerOnline = false;
   double? _testnetBalance;
+  bool _mainAccount = false;
+  String? _mainUsdt;
+  String? _mainBalanceError;
+  bool _loadingMainBalance = false;
+
+  void _acceptMainBalance(Map<String, dynamic>? result) {
+    if (!mounted) return;
+    String? value;
+    for (final row in result?['balances'] as List? ?? []) {
+      if (row['asset'] == 'USDT') value = row['free'] as String?;
+    }
+    setState(() {
+      _mainUsdt = value;
+      _mainBalanceError = null;
+    });
+  }
+
+  Future<void> _loadMainBalance() async {
+    if (_loadingMainBalance) return;
+    setState(() {
+      _loadingMainBalance = true;
+      _mainUsdt = null;
+      _mainBalanceError = null;
+    });
+    try {
+      final status = await _api.binanceReadAccount('status');
+      if (status['configured'] != true) {
+        if (mounted) setState(() => _mainBalanceError = 'الحساب غير مربوط');
+        return;
+      }
+      _acceptMainBalance(await _api.binanceReadAccount('balance'));
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _mainUsdt = null;
+          _mainBalanceError = error.toString();
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMainBalance = false);
+    }
+  }
+
+  void _selectAccount(bool main) {
+    setState(() => _mainAccount = main);
+    if (main) {
+      _loadMainBalance();
+    } else {
+      _loadPortfolio();
+    }
+  }
+
+  void _buy(SpotSignal signal) {
+    if (_mainAccount) {
+      _readOnlyNotice();
+      return;
+    }
+    showBuyConfirmationDialog(
+      context: context,
+      api: _api,
+      signal: signal,
+      onOrderSuccess: _onOrderCompleted,
+    );
+  }
+
+  void _sell(PortfolioHolding holding) {
+    if (_mainAccount) {
+      _readOnlyNotice();
+      return;
+    }
+    showSellConfirmationDialog(
+      context: context,
+      api: _api,
+      holding: holding,
+      onOrderSuccess: _onOrderCompleted,
+    );
+  }
+
+  void _readOnlyNotice() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'الحساب الأساسي للقراءة فقط. اختر Testnet لتجربة الأوامر.',
+        ),
+      ),
+    );
+  }
+
   bool _isLoadingBalance = false;
   bool _isLoadingPortfolio = false;
   bool _isScanning = false;
@@ -55,6 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<SpotSignal> _liveSignals = [];
   List<SpotSignal> _historySignals = [];
   PortfolioSummary? _portfolio;
+  String? _guardWarning;
   TradeLedgerSummary? _tradeLedger;
   List<GuardedPosition> _guardedPositions = [];
   String? _statusMessage;
@@ -87,16 +201,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     ExplainModeController.ensureInitialized();
     _defaultsStore = widget.defaultsStore ?? ChartDefaultsStore();
+    _tabsStore = widget.tabsStore ?? DashboardTabsStore();
     _restoreDefaultsAndStart();
   }
 
   Future<void> _restoreDefaultsAndStart() async {
+    final restoringVersion = _selectionVersion;
     final defaults = await _defaultsStore.load();
+    final tabs = await _tabsStore.load();
     if (!mounted) return;
     setState(() {
-      _startupDefaults = defaults;
-      _inspectSymbolController.text = defaults.symbol;
-      _selectedTimeframe = defaults.timeframe;
+      _tabOrder = tabs;
+      if (_selectionVersion == restoringVersion) {
+        _startupDefaults = defaults;
+        _inspectSymbolController.text = defaults.symbol;
+        _selectedTimeframe = defaults.timeframe;
+      }
     });
     await _initAndStartLiveFeed();
   }
@@ -109,12 +229,73 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ChartDefaultsDialog(initial: _startupDefaults, store: _defaultsStore),
     );
     if (!mounted || saved == null) return;
-    setState(() => _startupDefaults = saved);
+    final applied = _applySelection(saved);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('حُفظت الإعدادات؛ ستُطبّق عند تشغيل التطبيق مجدداً.'),
+        content: Text(
+          'طُبّق الاختيار؛ سيُحفظ آخر تغيير للعملة والفريم تلقائيًا.',
+        ),
       ),
     );
+    await applied;
+  }
+
+  Future<void> _saveSelection(ChartDefaults value) {
+    // Serialize writes so rapid choices cannot restore an older pair on disk.
+    _selectionWrite = _selectionWrite.then((_) async {
+      try {
+        await _defaultsStore.save(value);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'تعذر حفظ آخر اختيار على هذا الجهاز. سيبقى الاختيار الحالي متاحًا لهذه الجلسة.',
+              ),
+            ),
+          );
+        }
+      }
+    });
+    return _selectionWrite;
+  }
+
+  Future<void> _applySelection(ChartDefaults value) async {
+    final version = ++_selectionVersion;
+    final frameChanged = value.timeframe != _selectedTimeframe;
+    setState(() {
+      _startupDefaults = value;
+      _selectedTimeframe = value.timeframe;
+      _inspectSymbolController.text = value.symbol;
+      _coinReport = null;
+      _lastCoinUpdateAt = null;
+    });
+    final saving = _saveSelection(value);
+    if (frameChanged) {
+      _startLiveChartTimer();
+      if (_useAutoThreshold && _isServerOnline) {
+        await _syncOptimalThreshold(value.timeframe);
+      }
+    }
+    if (!mounted || version != _selectionVersion) {
+      await saving;
+      return;
+    }
+    await Future.wait([saving, _runCoinInspection(value.symbol)]);
+  }
+
+  Future<void> _onSymbolChosen([String? symbol]) async {
+    ChartDefaults value;
+    try {
+      value = ChartDefaults.validated(
+        symbol ?? _inspectSymbolController.text,
+        _selectedTimeframe,
+      );
+    } catch (_) {
+      await _runCoinInspection(symbol);
+      return;
+    }
+    await _applySelection(value);
   }
 
   Future<void> _initAndStartLiveFeed() async {
@@ -154,6 +335,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     _liveChartTimer?.cancel();
     _inspectSymbolController.dispose();
+    _liveCandles.dispose();
     _api.close();
     super.dispose();
   }
@@ -166,7 +348,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (online) {
       await Future.wait([
         if (_useAutoThreshold) _syncOptimalThreshold(_selectedTimeframe),
-        _loadPortfolio(),
+        if (_mainAccount) _loadMainBalance() else _loadPortfolio(),
         _runCoinInspection(null, true),
         _loadHistory(),
       ]);
@@ -179,7 +361,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _syncOptimalThreshold(String timeframe) async {
     final optimal = await _api.getOptimalThreshold(timeframe);
-    if (!mounted) return;
+    if (!mounted || timeframe != _selectedTimeframe || !_useAutoThreshold) {
+      return;
+    }
     setState(() {
       _minAiConfidence = optimal.clamp(30.0, 80.0);
     });
@@ -210,6 +394,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _testnetBalance = summary.usdtAvailable;
         _tradeLedger = ledger;
         _guardedPositions = guardPositions;
+        _guardWarning = protectionWarning(guardRaw);
       });
     } catch (e) {
       if (!mounted) return;
@@ -316,6 +501,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  late final DashboardTabsStore _tabsStore;
+  List<int> _tabOrder = List.of(DashboardTabs.defaults);
+  int _initialTabIndex = 0;
+  List<T> _ordered<T>(List<T> values) => [
+    for (final id in _tabOrder) values[id],
+  ];
+  Future<void> _editTabOrder(BuildContext tabContext) async {
+    final selected = _tabOrder[DefaultTabController.of(tabContext).index];
+    final result = await showDialog<List<int>>(
+      context: context,
+      builder: (_) => TabOrderDialog(order: _tabOrder, store: _tabsStore),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _tabOrder = result;
+      _initialTabIndex = result.indexOf(selected);
+    });
+  }
+
+  int _inspectionGeneration = 0;
+  String _inspectionKey(String symbol) =>
+      symbol.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+
   Future<void> _runCoinInspection([
     String? customSymbol,
     bool silent = false,
@@ -324,6 +532,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (target.isEmpty) return;
     if (customSymbol != null) {
       _inspectSymbolController.text = customSymbol;
+    }
+    final generation = ++_inspectionGeneration;
+    final timeframe = _selectedTimeframe;
+    bool current() =>
+        mounted &&
+        generation == _inspectionGeneration &&
+        timeframe == _selectedTimeframe &&
+        _inspectionKey(target) == _inspectionKey(_inspectSymbolController.text);
+    if (_coinReport != null &&
+        (_inspectionKey(_coinReport!.symbol) != _inspectionKey(target) ||
+            _coinReport!.timeframe != timeframe)) {
+      setState(() {
+        _coinReport = null;
+        _lastCoinUpdateAt = null;
+      });
     }
 
     if (!silent) {
@@ -338,24 +561,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final report = await _api.inspectCoin(
         symbol: target,
-        timeframe: _selectedTimeframe,
+        timeframe: timeframe,
         minAiConfidence: _useAutoThreshold ? null : _minAiConfidence,
       );
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         _coinReport = report;
         _inspectError = null;
         _lastCoinUpdateAt = DateTime.now();
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!current()) return;
       if (!silent) {
         setState(
           () => _inspectError = e.toString().replaceFirst('Exception: ', ''),
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && generation == _inspectionGeneration) {
         setState(() => _isInspectingCoin = false);
       }
     }
@@ -363,12 +586,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _onChartTimeframeChanged(String newTimeframe) async {
     if (_selectedTimeframe == newTimeframe) return;
-    setState(() => _selectedTimeframe = newTimeframe);
-    _startLiveChartTimer();
-    if (_useAutoThreshold && _isServerOnline) {
-      await _syncOptimalThreshold(newTimeframe);
+    ChartDefaults value;
+    try {
+      value = ChartDefaults.validated(
+        _inspectSymbolController.text,
+        newTimeframe,
+      );
+    } catch (_) {
+      value = ChartDefaults.validated(_startupDefaults.symbol, newTimeframe);
     }
-    await _runCoinInspection();
+    await _applySelection(value);
   }
 
   void _onAutoRefreshChanged(bool enabled) {
@@ -381,22 +608,122 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Widget _marketSelectors({bool dense = false}) => MarketSelectionMenus(
+    symbolController: _inspectSymbolController,
+    timeframe: _selectedTimeframe,
+    timeframes: _timeframes,
+    dense: dense,
+    onSymbolSelected: (symbol) {
+      _onSymbolChosen(symbol);
+    },
+    onTimeframeSelected: (frame) {
+      _onChartTimeframeChanged(frame);
+    },
+  );
+
+  Widget _priceTitle(double width) => Row(
+    children: [
+      if (width >= 600) ...[
+        const Icon(Icons.auto_graph_rounded, color: QuantTheme.amber, size: 24),
+        const SizedBox(width: 8),
+      ],
+      Flexible(
+        child: Text(
+          width < 1400 ? 'ارتقاء' : 'ارتقاء | منصة التحليل الكمي',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        flex: 2,
+        child: HeaderMarketPrice(
+          snapshot: _liveCandles,
+          symbolController: _inspectSymbolController,
+          selectors: _marketSelectors(dense: true),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isCompactScreen = screenWidth <= 1080;
+    final headerActions = <Widget>[
+      Builder(
+        builder: (tabContext) => IconButton(
+          tooltip: 'ترتيب التبويبات',
+          icon: const Icon(Icons.reorder),
+          onPressed: () => _editTabOrder(tabContext),
+        ),
+      ),
+      if (widget.onLogout != null)
+        IconButton(
+          tooltip: 'تسجيل الخروج',
+          onPressed: widget.onLogout,
+          icon: const Icon(Icons.logout),
+        ),
+      Container(
+        decoration: BoxDecoration(
+          color: QuantTheme.raised,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: QuantTheme.line),
+        ),
+        child: ApiAccessButton(onSaved: _refreshDashboard),
+      ),
+      const SizedBox(width: 8),
+      ExplainModeSwitch(compact: isCompactScreen),
+      const SizedBox(width: 8),
+      ServerStatusBadge(isServerOnline: _isServerOnline),
+      const SizedBox(width: 8),
+      AccountSelectionHeader(
+        mainAccount: _mainAccount,
+        onChanged: _selectAccount,
+        loading: _mainAccount ? _loadingMainBalance : _isLoadingBalance,
+        balance: _mainAccount ? _mainUsdt : _testnetBalance?.toStringAsFixed(2),
+        error: _mainAccount ? _mainBalanceError : null,
+      ),
+      const SizedBox(width: 8),
+      InfoExplainBox(
+        title: 'زر تحديث البيانات الشامل',
+        benefit: 'يحدّث الاتصال ورصيد الحساب المختار وسجل الإشارات.',
+        howToUse: 'اضغط عليه إذا أعدت تشغيل الخادم الخلفي أو أردت مزامنة رصيدك فوراً.',
+        accentColor: QuantTheme.cyan,
+        child: Container(
+          decoration: BoxDecoration(
+            color: QuantTheme.raised,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: QuantTheme.line),
+          ),
+          child: IconButton(
+            tooltip: 'تحديث الاتصال والمحفظة',
+            onPressed: _refreshDashboard,
+            icon: const Icon(
+              Icons.refresh_rounded,
+              size: 20,
+              color: QuantTheme.textSecondary,
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 16),
+    ];
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: DefaultTabController(
-        length: 7,
-        initialIndex: 0,
+        key: ValueKey(_tabOrder.join(',')),
+        length: 10,
+        initialIndex: _initialTabIndex,
         child: Scaffold(
           floatingActionButton: Builder(
             builder: (tabContext) => AssistantLauncher(
               api: _api,
               contextSnapshot: () {
-                final index = DefaultTabController.of(tabContext).index;
+                final index =
+                    _tabOrder[DefaultTabController.of(tabContext).index];
                 const screens = [
                   'الشارت وتحليل العملة',
                   'الماسح المباشر',
@@ -405,6 +732,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   'الاختبار الرجعي',
                   'حالة التدريب',
                   'تجربة 25 دولار',
+                  'حساب Binance الأساسي — قراءة فقط',
+                  'محاكاة 5 دقائق المستقلة',
+                  'فرص الفريمات • قرار الدخول والخروج',
                 ];
                 return {
                   'screen': screens[index],
@@ -414,10 +744,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       : '',
                   'timeframe': index == 6
                       ? '15m'
-                      : index <= 1
+                      : index == 0
+                      ? (_coinReport?.timeframe ?? _selectedTimeframe)
+                      : index == 1
                       ? _selectedTimeframe
                       : '',
                   'captured_at': DateTime.now().toUtc().toIso8601String(),
+                  if (index == 0)
+                    'market': assistantMarketSnapshot(
+                      report: _coinReport,
+                      updatedAt: _lastCoinUpdateAt,
+                      selectedSymbol: _inspectSymbolController.text,
+                      selectedTimeframe: _selectedTimeframe,
+                      online: _isServerOnline,
+                      refreshing: _isInspectingCoin,
+                      autoRefresh: _isAutoRefreshCoin,
+                      hasError: _inspectError != null,
+                      formatPrice: formatCryptoPrice,
+                    ),
                 };
               },
             ),
@@ -426,120 +770,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
           appBar: AppBar(
             backgroundColor: QuantTheme.surface,
             elevation: 0,
-            toolbarHeight: 72,
+            toolbarHeight: screenWidth < 600 ? 88 : 64,
             titleSpacing: 18,
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [
-                        QuantTheme.amber.withValues(alpha: 0.28),
-                        QuantTheme.cyan.withValues(alpha: 0.14),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(
-                      color: QuantTheme.amber.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.auto_graph_rounded,
-                    color: QuantTheme.amber,
-                    size: 21,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Row(
+            title: screenWidth < 600
+                ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Flexible(
-                        child: Text(
-                          'ارتقاء | منصة التحليل الكمي',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: QuantTheme.textPrimary,
-                            letterSpacing: 0.1,
-                          ),
+                      _priceTitle(screenWidth),
+                      const SizedBox(height: 4),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: headerActions,
                         ),
                       ),
-                      if (!isCompactScreen) ...[
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: QuantTheme.pillBadgeDecoration(
-                            QuantTheme.cyan,
-                            radius: 6,
-                          ),
-                          child: const Text(
-                            'QUANT AI',
-                            style: TextStyle(
-                              color: QuantTheme.cyan,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              Container(
-                decoration: BoxDecoration(
-                  color: QuantTheme.raised,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: QuantTheme.line),
-                ),
-                child: ApiAccessButton(onSaved: _refreshDashboard),
-              ),
-              const SizedBox(width: 8),
-              ExplainModeSwitch(compact: isCompactScreen),
-              const SizedBox(width: 8),
-              ServerStatusBadge(isServerOnline: _isServerOnline),
-              const SizedBox(width: 8),
-              TestnetBalanceBadge(
-                isLoadingBalance: _isLoadingBalance,
-                testnetBalance: _testnetBalance,
-              ),
-              const SizedBox(width: 8),
-              InfoExplainBox(
-                title: 'زر تحديث البيانات الشامل',
-                benefit: 'يعيد فحص الاتصال بالخادم ويحدّث رصيد محفظة Testnet وسجل الإشارات المحفوظة.',
-                howToUse: 'اضغط عليه إذا أعدت تشغيل الخادم الخلفي أو أردت مزامنة رصيدك فوراً.',
-                accentColor: QuantTheme.cyan,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: QuantTheme.raised,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: QuantTheme.line),
-                  ),
-                  child: IconButton(
-                    tooltip: 'تحديث الاتصال والمحفظة',
-                    onPressed: _refreshDashboard,
-                    icon: const Icon(
-                      Icons.refresh_rounded,
-                      size: 20,
-                      color: QuantTheme.textSecondary,
+                  )
+                : _priceTitle(screenWidth),
+            actions: screenWidth < 600
+                ? const []
+                : screenWidth < 1200
+                ? [
+                    SizedBox(
+                      width: screenWidth * .58,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: headerActions,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-            ],
+                  ]
+                : headerActions,
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(56),
               child: Container(
@@ -562,80 +826,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     tabAlignment: TabAlignment.start,
                     dividerColor: Colors.transparent,
                     labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    tabs: const [
-                      Tab(
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.candlestick_chart_outlined, size: 17),
-                            SizedBox(width: 7),
-                            Text('الشارت وتحليل العملة'),
-                          ],
+                    tabs: [
+                      for (final id in _tabOrder)
+                        Tab(
+                          height: 36,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                const [
+                                  Icons.candlestick_chart_outlined,
+                                  Icons.radar_rounded,
+                                  Icons.account_balance_wallet_outlined,
+                                  Icons.history_rounded,
+                                  Icons.query_stats_rounded,
+                                  Icons.model_training_rounded,
+                                  Icons.science_outlined,
+                                  Icons.shield_outlined,
+                                  Icons.science_outlined,
+                                  Icons.track_changes,
+                                ][id],
+                                size: 17,
+                              ),
+                              const SizedBox(width: 7),
+                              Text(DashboardTabs.labels[id]),
+                            ],
+                          ),
                         ),
-                      ),
-                      Tab(
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.radar_rounded, size: 17),
-                            SizedBox(width: 7),
-                            Text('الماسح المباشر'),
-                          ],
-                        ),
-                      ),
-                      Tab(
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.account_balance_wallet_outlined,
-                              size: 17,
-                            ),
-                            SizedBox(width: 7),
-                            Text('المحفظة'),
-                          ],
-                        ),
-                      ),
-                      Tab(
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.history_rounded, size: 17),
-                            SizedBox(width: 7),
-                            Text('سجل الإشارات'),
-                          ],
-                        ),
-                      ),
-                      Tab(
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.query_stats_rounded, size: 17),
-                            SizedBox(width: 7),
-                            Text('الاختبار الرجعي'),
-                          ],
-                        ),
-                      ),
-                      Tab(
-                        height: 36,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.model_training_rounded, size: 17),
-                            SizedBox(width: 7),
-                            Text('حالة التدريب'),
-                          ],
-                        ),
-                      ),
-                      Tab(
-                        text: 'تجربة 25\$',
-                        icon: Icon(Icons.science_outlined, size: 17),
-                      ),
                     ],
                   ),
                 ),
@@ -644,6 +861,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           body: Column(
             children: [
+              if (_guardWarning != null)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  color: Colors.red.shade900,
+                  child: Text(_guardWarning!, style: const TextStyle(color: Colors.white)),
+                ),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: LiveMarketPriceCard(
+                    selectors: _marketSelectors(),
+                    symbolController: _inspectSymbolController,
+                    timeframe: _selectedTimeframe,
+                    onCandles: (value) => _liveCandles.value = value,
+                  ),
+                ),
+              ),
+              if (_mainAccount)
+                const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Text(
+                    'الحساب الأساسي • قراءة فقط — أوامر التداول معطّلة في هذا العرض',
+                    style: TextStyle(color: QuantTheme.cyan),
+                  ),
+                ),
               if (_statusMessage != null)
                 DashboardStatusBanner(
                   message: _statusMessage!,
@@ -652,8 +895,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               Expanded(
                 child: TabBarView(
-                  children: [
+                  children: _ordered<Widget>([
                     CoinInspectionTabView(
+                      liveCandles: _liveCandles,
                       onDefaultsPressed: _editStartupDefaults,
                       symbolController: _inspectSymbolController,
                       selectedTimeframe: _selectedTimeframe,
@@ -669,13 +913,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onTimeframeChanged: _onChartTimeframeChanged,
                       onAutoRefreshChanged: _onAutoRefreshChanged,
                       onTrainAiPressed: _trainCurrentTimeframeModel,
-                      onInspectPressed: ([sym]) => _runCoinInspection(sym),
-                      onBuyPressed: (sig) => showBuyConfirmationDialog(
-                        context: context,
-                        api: _api,
-                        signal: sig,
-                        onOrderSuccess: _onOrderCompleted,
-                      ),
+                      onInspectPressed: _onSymbolChosen,
+                      onBuyPressed: _buy,
                     ),
                     Column(
                       children: [
@@ -707,28 +946,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           child: SignalsTabView(
                             signals: _liveSignals,
                             emptyText: 'اضغط على "بدء فحص السوق" للبحث عن فرص شراء فوري.',
-                            onBuyPressed: (sig) => showBuyConfirmationDialog(
-                              context: context,
-                              api: _api,
-                              signal: sig,
-                              onOrderSuccess: _onOrderCompleted,
-                            ),
+                            onBuyPressed: _buy,
                           ),
                         ),
                       ],
                     ),
-                    PortfolioTabView(
-                      isLoadingPortfolio: _isLoadingPortfolio,
-                      portfolio: _portfolio,
-                      tradeLedger: _tradeLedger,
-                      onRefreshPressed: _loadPortfolio,
-                      onSellPressed: (holding) => showSellConfirmationDialog(
-                        context: context,
+                    if (_mainAccount)
+                      BinanceReadAccountPanel(
                         api: _api,
-                        holding: holding,
-                        onOrderSuccess: _onOrderCompleted,
+                        onBalanceChanged: _acceptMainBalance,
+                      )
+                    else
+                      PortfolioTabView(
+                        isLoadingPortfolio: _isLoadingPortfolio,
+                        portfolio: _portfolio,
+                        tradeLedger: _tradeLedger,
+                        onRefreshPressed: _loadPortfolio,
+                        onSellPressed: _sell,
                       ),
-                    ),
                     Column(
                       children: [
                         HistoryHeaderBanner(
@@ -740,12 +975,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             signals: _historySignals,
                             emptyText:
                                 'لا توجد إشارات محفوظة في قاعدة البيانات بعد.',
-                            onBuyPressed: (sig) => showBuyConfirmationDialog(
-                              context: context,
-                              api: _api,
-                              signal: sig,
-                              onOrderSuccess: _onOrderCompleted,
-                            ),
+                            onBuyPressed: _buy,
                           ),
                         ),
                       ],
@@ -753,7 +983,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     BacktestTabView(apiService: _api),
                     const AutoTrainingTab(),
                     PaperTrialPanel(api: _api),
-                  ],
+                    BinanceReadAccountPanel(
+                      api: _api,
+                      onBalanceChanged: _acceptMainBalance,
+                    ),
+                    PaperFiveConnectedPanel(api: _api),
+                    Builder(
+                      builder: (tabContext) => TimeframeOpportunitiesPanel(
+                        api: _api,
+                        onOpenTrial: (five) =>
+                            DefaultTabController.of(tabContext)
+                                .animateTo(_tabOrder.indexOf(five ? 8 : 6)),
+                      ),
+                    ),
+                  ]),
                 ),
               ),
             ],

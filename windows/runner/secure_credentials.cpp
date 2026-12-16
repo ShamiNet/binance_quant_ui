@@ -16,11 +16,11 @@ int HexDigit(unsigned char c) {
 }
 }
 
-bool LoadSecureCredentials(std::string& payload) {
+bool LoadProtectedValue(const wchar_t* filename, std::string& payload) {
   payload.clear();
   PWSTR local = nullptr;
   if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) return false;
-  const auto path = std::filesystem::path(local) / L"BinanceQuant" / L"client.dpapi";
+  const auto path = std::filesystem::path(local) / L"BinanceQuant" / filename;
   CoTaskMemFree(local);
   std::ifstream file(path, std::ios::binary);
   if (!file) return false;
@@ -77,4 +77,12 @@ bool LoadSecureCredentials(std::string& payload) {
   LocalFree(clear.pbData);
   if (!ok) payload.clear();
   return ok;
+}
+
+bool LoadSecureCredentials(std::string& payload) {
+  return LoadProtectedValue(L"client.dpapi", payload);
+}
+
+bool LoadAccountToken(std::string& payload) {
+  return LoadProtectedValue(L"account.dpapi", payload);
 }

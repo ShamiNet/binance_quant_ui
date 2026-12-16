@@ -7,6 +7,8 @@ import 'superchart_models.dart';
 import 'superchart_painters.dart';
 
 class SuperchartTopToolbar extends StatelessWidget {
+  final Set<String>? visibleTools;
+  final VoidCallback? onEditTools;
   final SuperchartConfig config;
   final ValueChanged<SuperchartConfig> onConfigChanged;
   final VoidCallback onZoomIn;
@@ -18,6 +20,8 @@ class SuperchartTopToolbar extends StatelessWidget {
   const SuperchartTopToolbar({
     super.key,
     required this.config,
+    this.visibleTools,
+    this.onEditTools,
     required this.onConfigChanged,
     required this.onZoomIn,
     required this.onZoomOut,
@@ -46,6 +50,8 @@ class SuperchartTopToolbar extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (onEditTools != null) OutlinedButton.icon(onPressed: onEditTools,
+                icon: const Icon(Icons.tune, size: 16), label: const Text('تنسيق المساعدات')),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
@@ -84,6 +90,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   ),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showEma'))
               _toggleChip(
                 label: 'EMA 20/50',
                 active: config.showEma,
@@ -91,6 +98,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                 onTap: () =>
                     onConfigChanged(config.copyWith(showEma: !config.showEma)),
               ),
+              if (visibleTools == null || visibleTools!.contains('showBollinger'))
               _toggleChip(
                 label: 'Bollinger',
                 active: config.showBollinger,
@@ -99,6 +107,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   config.copyWith(showBollinger: !config.showBollinger),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showVolumeProfile'))
               _toggleChip(
                 label: 'Volume Profile',
                 active: config.showVolumeProfile,
@@ -107,6 +116,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   config.copyWith(showVolumeProfile: !config.showVolumeProfile),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showTradeZones'))
               _toggleChip(
                 label: 'مناطق الصفقة',
                 active: config.showTradeZones,
@@ -115,6 +125,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   config.copyWith(showTradeZones: !config.showTradeZones),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showSignals'))
               _toggleChip(
                 label: 'إشارات AI',
                 active: config.showSignals,
@@ -123,6 +134,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   config.copyWith(showSignals: !config.showSignals),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showMyTrades'))
               _toggleChip(
                 label: 'صفقاتي',
                 active: config.showMyTrades,
@@ -131,6 +143,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   config.copyWith(showMyTrades: !config.showMyTrades),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showVolumePane'))
               _toggleChip(
                 label: 'Volume',
                 active: config.showVolumePane,
@@ -139,6 +152,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   config.copyWith(showVolumePane: !config.showVolumePane),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showRsiPane'))
               _toggleChip(
                 label: 'RSI (14)',
                 active: config.showRsiPane,
@@ -147,6 +161,7 @@ class SuperchartTopToolbar extends StatelessWidget {
                   config.copyWith(showRsiPane: !config.showRsiPane),
                 ),
               ),
+              if (visibleTools == null || visibleTools!.contains('showAiHeatmap'))
               _toggleChip(
                 label: 'AI Heatmap',
                 active: config.showAiHeatmap,

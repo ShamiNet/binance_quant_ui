@@ -33,12 +33,14 @@ bool FlutterWindow::OnCreate() {
       &flutter::StandardMethodCodec::GetInstance());
   credentials.SetMethodCallHandler([](const flutter::MethodCall<>& call,
       std::unique_ptr<flutter::MethodResult<>> result) {
-    if (call.method_name() != "load") {
+    if (call.method_name() != "load" && call.method_name() != "load_account_token") {
       result->NotImplemented();
       return;
     }
     std::string payload;
-    if (LoadSecureCredentials(payload)) {
+    const bool loaded = call.method_name() == "load_account_token"
+        ? LoadAccountToken(payload) : LoadSecureCredentials(payload);
+    if (loaded) {
       result->Success(flutter::EncodableValue(payload));
       SecureZeroMemory(payload.data(), payload.size());
     } else {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:binance_quant_ui/services/chart_defaults.dart';
+import 'package:binance_quant_ui/services/dashboard_tabs.dart';
 import 'package:binance_quant_ui/screens/dashboard_screen.dart';
 import 'package:binance_quant_ui/widgets/inspection/chart_defaults_dialog.dart';
 
@@ -19,6 +20,11 @@ class MemoryDefaults extends ChartDefaultsStore {
   }
 }
 
+class MemoryTabs extends DashboardTabsStore {
+  @override
+  Future<List<int>> load() async => List.of(DashboardTabs.defaults);
+}
+
 void main() {
   test(
     'saved defaults survive new store instance and can be replaced',
@@ -29,6 +35,7 @@ void main() {
       final store = ChartDefaultsStore(file: file);
       await store.save(ChartDefaults.validated(' eth ', '4h'));
       expect((await ChartDefaultsStore(file: file).load()).symbol, 'ETH/USDT');
+      expect(ChartDefaults.validated('BTCUSDT', '5m').symbol, 'BTC/USDT');
       await store.save(ChartDefaults.validated('BTC/USDT', '1d'));
       expect((await ChartDefaultsStore(file: file).load()).timeframe, '1d');
       await file.writeAsString('invalid json');
@@ -45,8 +52,18 @@ void main() {
   );
   testWidgets('dashboard restores saved symbol before startup', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: DashboardScreen(defaultsStore: MemoryDefaults())),
+      MaterialApp(
+        home: DashboardScreen(
+          defaultsStore: MemoryDefaults(),
+          tabsStore: MemoryTabs(),
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
+    final controller = DefaultTabController.of(
+      tester.element(find.byType(TabBar)),
+    );
+    controller.animateTo(1);
     await tester.pumpAndSettle();
     final fields = tester.widgetList<TextField>(find.byType(TextField));
     expect(fields.any((field) => field.controller?.text == 'ETH/USDT'), isTrue);
