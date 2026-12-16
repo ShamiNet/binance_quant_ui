@@ -189,12 +189,18 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
         : ready
         ? 'الشروط الفنية مكتملة'
         : 'انتظار اكتمال الشروط';
+    final waiting = checks.where((check) => check is Map && check['passed'] != true);
+    final reason = blocked ? '${candidate['block_reason']}'
+        : waiting.isNotEmpty ? '${waiting.first['detail'] ?? waiting.first['label'] ?? status}' : status;
+    final checkedAt = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at).toLocal();
+    final checkedTime = checkedAt == null ? 'غير متاح'
+        : '${checkedAt.hour.toString().padLeft(2, '0')}:${checkedAt.minute.toString().padLeft(2, '0')}:${checkedAt.second.toString().padLeft(2, '0')}';
     return Semantics(
       label:
           '$symbol ${five ? '5' : '15'} دقيقة ${pct?.toStringAsFixed(1) ?? 'غير متاح'} $status',
       button: true,
       child: Tooltip(
-        message: '$status • اضغط للتفاصيل',
+        message: '$status\nآخر فحص: $checkedTime\n$reason\nتحديث تلقائي كل 10 ثوانٍ • اضغط للتفاصيل',
         child: InkWell(
           key: ValueKey('opportunity-$symbol-$five'),
           onTap: () => details(symbol, five, data, candidate, valid, status),
@@ -222,26 +228,40 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
+                const SizedBox(width: 12),
                 SizedBox(
                   width: 58,
-                  child: Text(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    decoration: BoxDecoration(
+                      color: QuantTheme.background,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: QuantTheme.line),
+                    ),
+                    child: Text(
                     pct == null ? '—' : '${pct.toStringAsFixed(1)}%',
+                    textAlign: TextAlign.center,
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
-                      color: color,
+                      color: pct == null ? QuantTheme.muted : Colors.white,
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
+                    ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: LinearProgressIndicator(
-                    value: pct == null ? 0 : pct / 100,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: pct == null ? 0 : pct / 100),
+                    duration: pct == null ? Duration.zero : const Duration(milliseconds: 350),
+                    builder: (context, progress, _) => LinearProgressIndicator(
+                    value: progress,
                     color: color,
                     backgroundColor: QuantTheme.background,
                     minHeight: 8,
                     borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
               ],
@@ -268,6 +288,7 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
             children: const [
               SizedBox(width: 92, child: Text('العملة')),
               SizedBox(width: 42, child: Text('الفريم')),
+              SizedBox(width: 12),
               SizedBox(width: 58, child: Text('النسبة')),
               SizedBox(width: 12),
               Expanded(child: Text('التقدّم')),
@@ -286,7 +307,7 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
             style: TextStyle(fontSize: 10),
           ),
           const Text(
-            'تقدّم فني، وليس احتمال ربح. اضغط الصف للتفاصيل.',
+            'تقدّم فني، وليس احتمال ربح • تحديث تلقائي كل 10 ثوانٍ • مرّر المؤشر لوقت الفحص وسبب الانتظار، أو اضغط للتفاصيل.',
             style: TextStyle(fontSize: 10),
           ),
         ],
