@@ -228,6 +228,7 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
+                const SizedBox(width: 12),
                 SizedBox(
                   width: 58,
                   child: Container(
@@ -287,6 +288,7 @@ class _OpportunityMonitorCardState extends State<OpportunityMonitorCard> {
             children: const [
               SizedBox(width: 92, child: Text('العملة')),
               SizedBox(width: 42, child: Text('الفريم')),
+              SizedBox(width: 12),
               SizedBox(width: 58, child: Text('النسبة')),
               SizedBox(width: 12),
               Expanded(child: Text('التقدّم')),

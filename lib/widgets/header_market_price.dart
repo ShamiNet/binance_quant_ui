@@ -84,41 +84,39 @@ class _HeaderMarketPriceState extends State<HeaderMarketPrice> {
             border: Border.all(color: color.withValues(alpha: .4)),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Row(
-            children: [
+          child: LayoutBuilder(builder: (context, constraints) {
+            final quote = FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(
+                  _direction < 0 ? Icons.trending_down_rounded
+                      : _direction > 0 ? Icons.trending_up_rounded : Icons.trending_flat_rounded,
+                  color: priceColor, size: 18,
+                  semanticLabel: _direction < 0 ? 'السعر يتراجع' : _direction > 0 ? 'السعر يرتفع' : 'السعر ثابت',
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  widget.selectors == null
+                      ? '$selected  ${matching ? formatCryptoPrice(value.candles.last.close) : '—'}'
+                      : '${matching ? formatCryptoPrice(value.candles.last.close) : '—'} USDT',
+                  textDirection: TextDirection.ltr,
+                  style: QuantTheme.tabularNumberStyle(fontSize: 16, fontWeight: FontWeight.w800, color: priceColor),
+                ),
+              ]),
+            );
+            final selection = Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.circle, size: 6, color: color),
               const SizedBox(width: 6),
-              if (widget.selectors != null) ...[
-                widget.selectors!,
-                const SizedBox(width: 6),
-              ],
-              Icon(
-                _direction < 0 ? Icons.trending_down_rounded
-                    : _direction > 0 ? Icons.trending_up_rounded : Icons.trending_flat_rounded,
-                color: priceColor,
-                size: 18,
-                semanticLabel: _direction < 0 ? 'السعر يتراجع' : _direction > 0 ? 'السعر يرتفع' : 'السعر ثابت',
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    widget.selectors == null
-                        ? '$selected  ${matching ? formatCryptoPrice(value.candles.last.close) : '—'}'
-                        : '${matching ? formatCryptoPrice(value.candles.last.close) : '—'} USDT',
-                    textDirection: TextDirection.ltr,
-                    style: QuantTheme.tabularNumberStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: priceColor,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+              if (widget.selectors != null) widget.selectors!,
+            ]);
+            if (constraints.maxWidth >= 440) {
+              return Stack(alignment: Alignment.center, children: [
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 145), child: Center(child: quote)),
+                Align(alignment: AlignmentDirectional.centerStart, child: selection),
+              ]);
+            }
+            return Row(children: [selection, const SizedBox(width: 6), Expanded(child: Center(child: quote))]);
+          }),
         ),
       );
     },
