@@ -243,6 +243,7 @@ class QuantApiService {
     required String symbol,
     required double usdtAmount,
     Map<String, dynamic>? entryContext,
+    Map<String, dynamic>? protection,
   }) async {
     final response = await _client
         .post(
@@ -252,6 +253,7 @@ class QuantApiService {
             'symbol': symbol,
             'usdt_amount': usdtAmount,
             'entry_context': ?entryContext,
+            'protection': ?protection,
             'confirmed': true,
           }),
         )
@@ -322,7 +324,7 @@ class QuantApiService {
     if (response.statusCode == 200) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     }
-    return {'guard_enabled': true, 'positions': [], 'recent_logs': []};
+    throw Exception('تعذّر التحقق من حالة الحماية');
   }
 
   Future<dynamic> registerGuardedPosition({

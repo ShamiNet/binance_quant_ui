@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../models/spot_signal.dart';
+import '../../models/protection_report.dart';
 import '../../quant_theme.dart';
 import '../../services/quant_api_service.dart';
 import '../info_explain_box.dart';
@@ -17,7 +18,7 @@ Future<void> showBuyConfirmationDialog({
   final presentedEntryContext = signal.captureEntryContext();
   final pendingZone =
       presentedEntryContext['advisory_action'] == 'BUY_ZONE_READY';
-  final amountController = TextEditingController(text: '100.0');
+  final amountController = TextEditingController(text: '');
   double selectedRiskPct = 1.5;
   double? availableUsdt;
   double? recommendedUsdt;
@@ -32,6 +33,7 @@ Future<void> showBuyConfirmationDialog({
   Future<void> fetchSizing(StateSetter setState) async {
     setState(() {
       isCalculatingSize = true;
+      recommendedUsdt = null;
       errorMsg = null;
     });
     try {
@@ -49,10 +51,10 @@ Future<void> showBuyConfirmationDialog({
       recommendedUsdt = (sizing['recommended_usdt'] as num?)?.toDouble();
       actualRiskUsdt = (sizing['actual_risk_usdt'] as num?)?.toDouble();
       if (recommendedUsdt != null && recommendedUsdt! > 0) {
-        amountController.text = recommendedUsdt!.toStringAsFixed(2);
+        amountController.text = ((recommendedUsdt! * 100).floor() / 100).toStringAsFixed(2);
       }
     } catch (_) {
-      // في حال تعذر الحساب نحتفظ بالقيمة اليدوية
+      errorMsg = 'تعذر حساب الحجم الآمن. أعد الحساب قبل الشراء.';
     } finally {
       setState(() => isCalculatingSize = false);
     }
@@ -240,7 +242,7 @@ Future<void> showBuyConfirmationDialog({
                                         (selectedRiskPct - r).abs() < 0.01;
                                     return InkWell(
                                       borderRadius: BorderRadius.circular(8),
-                                      onTap: () {
+                                      onTap: isSubmitting || isCalculatingSize ? null : () {
                                         selectedRiskPct = r;
                                         fetchSizing(setState);
                                       },
@@ -453,10 +455,13 @@ Future<void> showBuyConfirmationDialog({
                           final amount = double.tryParse(
                             amountController.text.trim(),
                           );
-                          if (amount == null || amount <= 0) {
+                          if (isCalculatingSize || recommendedUsdt == null ||
+                              amount == null || !amount.isFinite || amount < 12 ||
+                              amount > recommendedUsdt! || signal.stopLoss <= 0 ||
+                              signal.takeProfit1 <= entry || sl >= entry) {
                             setState(
                               () => errorMsg =
-                                  'أدخل مبلغ شراء صحيح أكبر من الصفر',
+                                  'راجع مستويات الحماية والمبلغ ضمن الحجم الآمن (12 USDT على الأقل)',
                             );
                             return;
                           }
@@ -472,43 +477,22 @@ Future<void> showBuyConfirmationDialog({
                               symbol: signal.symbol,
                               usdtAmount: amount,
                               entryContext: presentedEntryContext,
+                              protection: {
+                                'reference_entry': entry,
+                                'risk_pct': selectedRiskPct,
+                                'stop_loss': sl,
+                                'take_profit_1': tp1,
+                                if (signal.takeProfit2 > 0) 'take_profit_2': signal.takeProfit2,
+                                'strategy_revision': signal.strategyRevision,
+                                'break_even_enabled': enableBreakEven,
+                                'trailing_stop_enabled': enableTrailingStop,
+                                'trailing_stop_pct': trailingPct,
+                              },
                             );
                             orderFilled = true;
 
-                            if (enableBreakEven || enableTrailingStop) {
-                              final filledQty =
-                                  (buyRes['quantity'] as num?)?.toDouble() ??
-                                  (buyRes['executed_qty'] as num?)
-                                      ?.toDouble() ??
-                                  (buyRes['filled_qty'] as num?)?.toDouble() ??
-                                  (amount / entry);
-                              final execPrice =
-                                  (buyRes['price'] as num?)?.toDouble() ??
-                                  (buyRes['avg_price'] as num?)?.toDouble() ??
-                                  entry;
-
-                              if (filledQty > 0 && execPrice > 0) {
-                                await api.registerGuardedPosition(
-                                  entryAuditId: buyRes['entry_audit_id']
-                                      ?.toString(),
-                                  orderId: buyRes['entry_audit_id'] != null
-                                      ? buyRes['order_id']?.toString()
-                                      : null,
-                                  symbol: signal.symbol,
-                                  timeframe: signal.timeframe,
-                                  strategyRevision: signal.strategyRevision,
-                                  quantity: filledQty,
-                                  entryPrice: execPrice,
-                                  stopLoss: sl,
-                                  takeProfit1: tp1,
-                                  takeProfit2: signal.takeProfit2 > 0
-                                      ? signal.takeProfit2
-                                      : null,
-                                  breakEvenEnabled: enableBreakEven,
-                                  trailingStopEnabled: enableTrailingStop,
-                                  trailingStopPct: trailingPct,
-                                );
-                              }
+                            if (!confirmedProtection(buyRes as Map<String, dynamic>)) {
+                              throw StateError('Protection unconfirmed');
                             }
 
                             if (ctx.mounted) {
@@ -529,7 +513,7 @@ Future<void> showBuyConfirmationDialog({
                                       const SizedBox(width: 9),
                                       Expanded(
                                         child: Text(
-                                          'تم تنفيذ شراء ${signal.symbol} بمبلغ ${amount.toStringAsFixed(2)} USDT.${enableBreakEven || enableTrailingStop ? " تم تسجيل الحماية الآلية." : " لم تُفعّل الحماية الآلية."}',
+                                          'تم تنفيذ شراء ${signal.symbol} بمبلغ ${amount.toStringAsFixed(2)} USDT. تم تسجيل الحماية الآلية.',
                                           style: const TextStyle(
                                             color: QuantTheme.textPrimary,
                                             fontWeight: FontWeight.w600,
@@ -542,14 +526,14 @@ Future<void> showBuyConfirmationDialog({
                               );
                             }
                           } catch (e) {
-                            if (orderFilled) {
+                            if (orderFilled || e is TimeoutException) {
                               if (ctx.mounted) Navigator.of(ctx).pop();
                               onOrderSuccess();
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text(
-                                      'تم تنفيذ الشراء، وتعذر إكمال تأكيد الحماية. راجع المركز قبل أي محاولة جديدة.',
+                                      'تعذّر تأكيد حالة الأمر والحماية. راجع المركز ولا تكرر الشراء.',
                                     ),
                                   ),
                                 );
