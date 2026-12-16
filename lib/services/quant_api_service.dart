@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:http/http.dart' as http;
 
@@ -28,28 +29,55 @@ class QuantApiService {
 
   void close() => _client.close();
 
+  Future<Map<String, dynamic>> binanceReadAccount(String action, {Map<String, dynamic>? body}) async {
+    final token = ApiCredentials.accountToken.trim();
+    if (!kIsWeb && token.isEmpty) throw const AssistantApiException('رمز ربط الحساب الأساسي غير محمّل. أعد فتح النسخة المحدثة أو أدخله في نافذة الربط.');
+    final uri = Uri.parse('$baseUrl/binance-account/$action');
+    final headers = {if (!kIsWeb) 'X-Binance-Account-Token': token, 'Content-Type': 'application/json'};
+    final response = await (body == null ? _client.get(uri, headers: headers)
+      : _client.post(uri, headers: headers, body: jsonEncode(body))).timeout(const Duration(seconds: 70));
+    Map<String, dynamic> data;
+    try { data = Map<String, dynamic>.from(jsonDecode(response.body) as Map); }
+    catch (_) { throw const AssistantApiException('تعذر قراءة استجابة ربط الحساب الأساسي.'); }
+    if (response.statusCode != 2 * 10 * 10) {
+      throw AssistantApiException(data['detail'] is String ? data['detail'] as String : 'تعذر ربط الحساب الأساسي أو قراءة رصيده.');
+    }
+    return data;
+  }
+
   Future<Map<String, dynamic>> assistantRequest(String action, {Map<String, dynamic>? body}) async {
     final uri = Uri.parse('$baseUrl/assistant/$action');
     final response = await (body == null ? _client.get(uri) : _client.post(uri,
       headers: {'Content-Type': 'application/json'}, body: jsonEncode(body)))
       .timeout(const Duration(seconds: 95));
     if (response.statusCode != 2 * 10 * 10) {
-      if (response.statusCode == 404) throw const AssistantApiException('حدّث الخلفية لتفعيل المساعد.');
-      String message = 'تعذر الاتصال بالمساعد. تحقق من الاتصال وحاول مجددًا.';
+      String message = response.statusCode == 404 ? 'حدّث الخلفية لتفعيل هذه الميزة.' : 'تعذر الاتصال بالمساعد. تحقق من الاتصال وحاول مجددًا.';
       try {
         final payload = jsonDecode(response.body) as Map<String, dynamic>;
-        if (payload['detail'] is String) message = payload['detail'] as String;
+        if (payload['detail'] is String && payload['detail'] != 'Not Found') message = payload['detail'] as String;
       } catch (_) {}
       throw AssistantApiException(message);
     }
     return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
   }
 
+  Future<Map<String, dynamic>> paperFiveComparison({Map<String,dynamic>? settings}) async {
+    final uri = Uri.parse('$baseUrl/paper-five/${settings == null ? 'comparison' : 'comparison-settings'}');
+    final response = await (settings == null ? _client.get(uri) : _client.post(uri,headers:{'Content-Type':'application/json'},body:jsonEncode(settings))).timeout(const Duration(seconds:30));
+    if(response.statusCode != 2 * 100) {
+      var message='تعذر تحديث مقارنة الاستراتيجيات';
+      try { final detail=(jsonDecode(response.body) as Map)['detail']; if(detail is String) message=detail; } catch (_) {}
+      throw AssistantApiException(message);
+    }
+    return Map<String,dynamic>.from(jsonDecode(response.body) as Map);
+  }
+
   Future<Map<String, dynamic>> paperTrial({
+    bool fiveMinute = false,
     Map<String, dynamic>? settings,
   }) async {
     final uri = Uri.parse(
-      '$baseUrl/paper-trial/${settings == null ? 'status' : 'settings'}',
+      '$baseUrl/${fiveMinute ? 'paper-five' : 'paper-trial'}/${settings == null ? 'status' : 'settings'}',
     );
     final response =
         await (settings == null

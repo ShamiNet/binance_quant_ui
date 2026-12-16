@@ -14,8 +14,12 @@ import 'inspection/inspection_controls_bar.dart';
 import 'inspection/inspection_header_and_mtf.dart';
 import 'inspection/trade_advisory_banner.dart';
 import 'workspace_heading.dart';
+import '../services/live_chart_candles.dart';
+
+import 'package:flutter/foundation.dart';
 
 class CoinInspectionTabView extends StatelessWidget {
+  final ValueListenable<LiveCandleSnapshot?>? liveCandles;
   final VoidCallback? onDefaultsPressed;
   final TextEditingController symbolController;
   final String selectedTimeframe;
@@ -36,6 +40,7 @@ class CoinInspectionTabView extends StatelessWidget {
 
   const CoinInspectionTabView({
     this.onDefaultsPressed,
+    this.liveCandles,
     super.key,
     required this.symbolController,
     required this.selectedTimeframe,
@@ -57,7 +62,14 @@ class CoinInspectionTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentReport = report;
+    String key(String value) =>
+        value.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final currentReport =
+        report != null &&
+            report!.timeframe == selectedTimeframe &&
+            key(report!.symbol) == key(symbolController.text)
+        ? report
+        : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -161,6 +173,7 @@ class CoinInspectionTabView extends StatelessWidget {
                   radius: 14,
                 ),
                 child: CandlestickChartWidget(
+                  liveCandles: liveCandles,
                   advisoryBanner: TradeAdvisoryBanner(
                     report: currentReport,
                     isServerOnline: isServerOnline,

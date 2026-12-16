@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:http/http.dart' as http;
 
@@ -38,7 +39,7 @@ class StrategyApiService {
     required String token,
   }) async {
     ensureSecureApprovalTransport();
-    if (token.trim().isEmpty) throw StateError('أدخل رمز الاعتماد.');
+    if (!kIsWeb && token.trim().isEmpty) throw StateError('أدخل رمز الاعتماد.');
     final request =
         http.Request(
             'POST',
@@ -48,7 +49,7 @@ class StrategyApiService {
           )
           ..headers.addAll({
             'Content-Type': 'application/json',
-            'X-Strategy-Token': token,
+            if (!kIsWeb) 'X-Strategy-Token': token,
           })
           ..body = jsonEncode({
             'symbol': symbol,

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:binance_quant_ui/services/chart_defaults.dart';
+import 'package:binance_quant_ui/services/dashboard_tabs.dart';
 import 'package:binance_quant_ui/screens/dashboard_screen.dart';
 import 'package:binance_quant_ui/widgets/inspection/chart_defaults_dialog.dart';
 
@@ -17,6 +18,11 @@ class MemoryDefaults extends ChartDefaultsStore {
   Future<void> save(ChartDefaults defaults) async {
     value = defaults;
   }
+}
+
+class MemoryTabs extends DashboardTabsStore {
+  @override
+  Future<List<int>> load() async => List.of(DashboardTabs.defaults);
 }
 
 void main() {
@@ -45,8 +51,18 @@ void main() {
   );
   testWidgets('dashboard restores saved symbol before startup', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: DashboardScreen(defaultsStore: MemoryDefaults())),
+      MaterialApp(
+        home: DashboardScreen(
+          defaultsStore: MemoryDefaults(),
+          tabsStore: MemoryTabs(),
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
+    final controller = DefaultTabController.of(
+      tester.element(find.byType(TabBar)),
+    );
+    controller.animateTo(1);
     await tester.pumpAndSettle();
     final fields = tester.widgetList<TextField>(find.byType(TextField));
     expect(fields.any((field) => field.controller?.text == 'ETH/USDT'), isTrue);

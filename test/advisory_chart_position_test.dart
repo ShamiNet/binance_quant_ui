@@ -8,6 +8,56 @@ import 'package:binance_quant_ui/widgets/chart/superchart_toolbars.dart';
 import 'package:binance_quant_ui/widgets/chart/superchart_painters.dart';
 
 void main() {
+  testWidgets(
+    'a late report from another coin or timeframe never shows its chart or advice',
+    (tester) async {
+      final controller = TextEditingController(text: 'ETH/USDT');
+      final report = CoinInspectionReport.fromJson({
+        'symbol': 'BTC/USDT',
+        'timeframe': '1h',
+        'price': 45000,
+        'candles': [
+          {
+            'timestamp': 1,
+            'open': 45000,
+            'high': 45010,
+            'low': 44990,
+            'close': 45005,
+          },
+        ],
+        'trade_advisory': {'headline': 'stale BTC advice'},
+      });
+      Widget view(String timeframe) => MaterialApp(
+        home: Scaffold(
+          body: CoinInspectionTabView(
+            symbolController: controller,
+            selectedTimeframe: timeframe,
+            isAutoRefresh: false,
+            lastUpdatedAt: null,
+            isInspecting: false,
+            isTrainingAi: false,
+            isServerOnline: false,
+            report: report,
+            errorMessage: null,
+            onTimeframeChanged: (_) async {},
+            onAutoRefreshChanged: (_) {},
+            onTrainAiPressed: () async {},
+            onInspectPressed: ([String? symbol]) async {},
+            onBuyPressed: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpWidget(view('1h'));
+      expect(find.byType(CandlestickChartWidget), findsNothing);
+      expect(find.text('stale BTC advice'), findsNothing);
+      controller.text = 'BTC/USDT';
+      await tester.pumpWidget(view('15m'));
+      expect(find.byType(CandlestickChartWidget), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    },
+  );
   testWidgets('advisory remains visible when candle data is empty', (
     tester,
   ) async {
@@ -39,7 +89,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final controller = TextEditingController();
+      final controller = TextEditingController(text: 'BTC/USDT');
       addTearDown(controller.dispose);
       final report = CoinInspectionReport.fromJson({
         'symbol': 'BTC/USDT',

@@ -40,7 +40,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'ما الانزلاق؟');
     await tester.tap(find.byTooltip('إرسال السؤال'));
     await tester.pumpAndSettle();
-    expect(sent?['use_search'], false);
+    expect(sent?['use_search'], true);
     expect((sent?['context'] as Map)['symbol'], 'SOL/USDT');
     expect(jsonEncode(sent), isNot(contains('test-token')));
     expect(find.text('شرح الانزلاق بالتفصيل'), findsOneWidget);
@@ -108,7 +108,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: LearningAssistantDialog(api: api,
       messages: [], contextSnapshot: () => {'screen': 'الشارت'})));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Checkbox).first);
     await tester.enterText(find.byType(TextField).last, 'اشرح الوقف');
     await tester.tap(find.byTooltip('إرسال السؤال'));
     await tester.pumpAndSettle();
@@ -118,6 +117,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(searches, [true, false]);
     expect(find.text('شرح دون بحث'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('saved chat resumes with its identity and shows alternative provider', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1152);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const identity = '12345678-1234-1234-1234-123456789abc';
+    Map<String, dynamic>? sent;
+    final api = QuantApiService(baseUrl: 'https://quant.example/quant', client: MockClient((req) async {
+      final path = req.url.path;
+      dynamic body = {'configured': true};
+      if (path.endsWith('/conversations')) {
+        body = {'conversations': [{'id': identity, 'title': 'درس محفوظ', 'updated_at': 'UTC'}]};
+      } else if (path.endsWith('/$identity')) {
+        body = {'messages': [{'role': 'user', 'text': 'سؤال قديم'}, {'role': 'model',
+          'text': 'جواب محفوظ', 'searched': true, 'search_provider': 'Yahoo', 'sources': []}]};
+      } else if (path.endsWith('/chat')) {
+        sent = jsonDecode(req.body) as Map<String, dynamic>;
+        body = {'answer': 'متابعة الدرس', 'conversation_id': identity, 'searched': false, 'sources': []};
+      }
+      return http.Response(jsonEncode(body), 2 * 10 * 10, headers: {'content-type': 'application/json; charset=utf-8'});
+    }));
+    addTearDown(api.close);
+    await tester.pumpWidget(MaterialApp(home: LearningAssistantDialog(api: api,
+      messages: [], contextSnapshot: () => {'screen': 'الشارت'})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('المحادثات المحفوظة'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('درس محفوظ'));
+    await tester.pumpAndSettle();
+    expect(find.text('جواب محفوظ'), findsOneWidget);
+    expect(find.textContaining('استُخدم البحث عبر Yahoo'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'أكمل');
+    await tester.tap(find.byTooltip('إرسال السؤال'));
+    await tester.pumpAndSettle();
+    expect(sent?['conversation_id'], identity);
+    expect(find.text('متابعة الدرس'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('direct numeric explanation sends visible values without external search and honors opt-out', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1152);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final requests = <Map<String, dynamic>>[];
+    final api = QuantApiService(baseUrl: 'https://quant.example/quant', client: MockClient((req) async {
+      dynamic body = {'configured': true};
+      if (req.url.path.endsWith('/chat')) {
+        requests.add(jsonDecode(req.body) as Map<String, dynamic>);
+        body = {'answer': 'السعر المعروض 57.17', 'searched': false, 'sources': []};
+      }
+      return http.Response(jsonEncode(body), 2 * 10 * 10, headers: {'content-type': 'application/json; charset=utf-8'});
+    }));
+    addTearDown(api.close);
+    await tester.pumpWidget(MaterialApp(home: LearningAssistantDialog(api: api,
+      messages: [], contextSnapshot: () => {'screen': 'الشارت', 'symbol': 'SOL/USDT',
+        'timeframe': '15m', 'market': {'symbol': 'SOL/USDT', 'timeframe': '15m',
+          'price': 57.17, 'displayed_prices': {'price': '57.17'}, 'stale': false}})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شرح الأرقام مباشرة'));
+    await tester.pumpAndSettle();
+    expect(requests.first['use_search'], false);
+    expect((requests.first['context'] as Map)['market']['price'], 57.17);
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('شرح الأرقام مباشرة'), findsNothing);
+    await tester.enterText(find.byType(TextField).last, 'اشرح دون مشاركة');
+    await tester.tap(find.byTooltip('إرسال السؤال'));
+    await tester.pumpAndSettle();
+    expect(requests.last['context'], isEmpty);
     await tester.pumpWidget(const SizedBox());
   });
 }

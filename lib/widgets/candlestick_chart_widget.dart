@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/coin_report.dart';
+import '../services/live_chart_candles.dart';
+import '../services/chart_tools_preferences.dart';
+import 'package:flutter/foundation.dart';
 import '../models/guard_status.dart';
 import '../models/trade_record.dart';
 import '../quant_theme.dart';
@@ -16,6 +19,8 @@ import 'chart/superchart_toolbars.dart';
 
 class CandlestickChartWidget extends StatefulWidget {
   final List<CandlePoint> candles;
+  final ValueListenable<LiveCandleSnapshot?>? liveCandles;
+  final ChartToolsStore? toolsStore;
   final String symbol;
   final String timeframe;
   final List<ExecutedTradeRecord> userTrades;
@@ -30,6 +35,8 @@ class CandlestickChartWidget extends StatefulWidget {
   const CandlestickChartWidget({
     super.key,
     required this.candles,
+    this.liveCandles,
+    this.toolsStore,
     this.symbol = '',
     this.timeframe = '1h',
     this.userTrades = const [],
@@ -48,8 +55,61 @@ class CandlestickChartWidget extends StatefulWidget {
 
 class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
   List<ComputedCandle> _computedSeries = const [];
+  final ValueNotifier<int> _chartRevision = ValueNotifier(0);
   List<ChartUserTradeMarker> _matchedUserTrades = const [];
   SuperchartConfig _config = const SuperchartConfig();
+  late final ChartToolsStore _toolsStore;
+  Set<String> _visibleTools = ChartToolsPreferences.labels.keys.toSet();
+  Future<void> _savingTools = Future.value();
+  bool _toolsEdited = false;
+
+  Future<void> _restoreTools() async {
+    final value = await _toolsStore.load();
+    if (!mounted || _toolsEdited) return;
+    setState(() { _visibleTools = value.visible; _config = value.apply(_config); });
+    _notifyChartRevision();
+  }
+
+  void _notifyChartRevision() {
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _chartRevision.value++; });
+  }
+
+  void _saveTools() {
+    _toolsEdited = true;
+    final value = ChartToolsPreferences.fromConfig(_config, _visibleTools);
+    _savingTools = _savingTools.then((_) => _toolsStore.save(value)).catchError((Object error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر حفظ إعدادات المساعدات؛ ستبقى مطبقة في الجلسة الحالية.')));
+    });
+  }
+
+  Future<void> _editTools() async {
+    final visible = _visibleTools.toSet();
+    var config = _config;
+    final saved = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, update) => AlertDialog(
+      title: const Text('تنسيق مساعدات الشارت'),
+      content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('اختر الأدوات الظاهرة في الشريط، ثم شغّل رسم كل أداة أو أوقفه. إخفاء الأداة يخفي رسمها أيضًا. يُحفظ الاختيار تلقائيًا بعد الضغط على حفظ.'),
+        for (final entry in ChartToolsPreferences.labels.entries)
+          Row(children: [Expanded(child: CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(entry.value),
+            value: visible.contains(entry.key), onChanged: (value) => update(() { if (value == true) { visible.add(entry.key); } else { visible.remove(entry.key); } }))),
+            Switch(value: visible.contains(entry.key) && (ChartToolsPreferences.fromConfig(config, visible).enabled[entry.key] ?? false),
+              onChanged: !visible.contains(entry.key) ? null : (value) => update(() {
+                final enabled = Map<String, bool>.from(ChartToolsPreferences.fromConfig(config, visible).enabled)..[entry.key] = value;
+                config = ChartToolsPreferences(visible: ChartToolsPreferences.labels.keys.toSet(), enabled: enabled).apply(config);
+              })),
+          ]),
+        TextButton(onPressed: () => update(() { visible.clear(); config = const SuperchartConfig(); }), child: const Text('إخفاء الكل')),
+        TextButton(onPressed: () => update(() { visible.addAll(ChartToolsPreferences.labels.keys); config = const SuperchartConfig(); }), child: const Text('استعادة الافتراضي')),
+      ]))),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حفظ'))],
+    )));
+    if (saved != true || !mounted) return;
+    setState(() { _visibleTools = visible; _config = ChartToolsPreferences.fromConfig(config, visible).apply(config); });
+    _notifyChartRevision();
+    _saveTools();
+  }
+
   ChartDrawingTool _activeTool = ChartDrawingTool.crosshair;
 
   final List<ChartDrawing> _drawings = [];
@@ -67,10 +127,15 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
   @override
   void initState() {
     super.initState();
+    _toolsStore = widget.toolsStore ?? ChartToolsStore();
+    _restoreTools();
     _isShiftHeld = HardwareKeyboard.instance.isShiftPressed;
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    widget.liveCandles?.addListener(_liveChanged);
     _recomputeSeries();
   }
+
+  void _liveChanged() { if (mounted) setState(_recomputeSeries); }
 
   bool _handleKeyEvent(KeyEvent event) {
     final pressed = HardwareKeyboard.instance.isShiftPressed;
@@ -83,6 +148,10 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
   @override
   void didUpdateWidget(covariant CandlestickChartWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.liveCandles != widget.liveCandles) {
+      oldWidget.liveCandles?.removeListener(_liveChanged);
+      widget.liveCandles?.addListener(_liveChanged);
+    }
     if (SuperchartMath.normalizeSymbol(oldWidget.symbol) !=
             SuperchartMath.normalizeSymbol(widget.symbol) ||
         oldWidget.timeframe.trim() != widget.timeframe.trim()) {
@@ -93,7 +162,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       _cursorY = null;
       _isDraggingChart = false;
     }
-    if (!identical(oldWidget.candles, widget.candles) ||
+    if (oldWidget.liveCandles != widget.liveCandles ||
+        !identical(oldWidget.candles, widget.candles) ||
         oldWidget.candles.length != widget.candles.length ||
         !identical(oldWidget.userTrades, widget.userTrades) ||
         oldWidget.userTrades.length != widget.userTrades.length ||
@@ -107,23 +177,29 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
 
   @override
   void dispose() {
+    widget.liveCandles?.removeListener(_liveChanged);
+    _chartRevision.dispose();
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     super.dispose();
   }
 
   void _recomputeSeries() {
-    _computedSeries = SuperchartMath.computeSeries(widget.candles);
+    final candles = mergeLiveCandles(widget.candles, widget.liveCandles?.value, widget.symbol, widget.timeframe);
+    _computedSeries = SuperchartMath.computeSeries(candles);
     _remapDrawingAnchors();
     _matchedUserTrades = widget.symbol.isEmpty
         ? const []
         : SuperchartMath.matchUserTradesToCandles(
-            candles: widget.candles,
+            candles: candles,
             symbol: widget.symbol,
             timeframe: widget.timeframe,
             trades: widget.userTrades,
             activePositions: widget.activePositions,
           );
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chartRevision.value++;
+    });
     final int total = _computedSeries.length;
     if (total == 0) {
       _visibleCount = 90;
@@ -239,7 +315,8 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.86),
       builder: (dialogCtx) {
-        return StatefulBuilder(
+        return ValueListenableBuilder<int>(valueListenable: _chartRevision,
+          builder: (context, revision, child) => StatefulBuilder(
           builder: (ctx, modalSetState) {
             void syncState(VoidCallback fn) {
               setState(fn);
@@ -268,7 +345,7 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
               ),
             );
           },
-        );
+        ));
       },
     );
   }
@@ -675,7 +752,9 @@ class _CandlestickChartWidgetState extends State<CandlestickChartWidget> {
       children: [
         SuperchartTopToolbar(
           config: _config,
-          onConfigChanged: (next) => onStateChange(() => _config = next),
+          visibleTools: _visibleTools,
+          onEditTools: _editTools,
+          onConfigChanged: (next) { onStateChange(() => _config = next); _saveTools(); },
           onZoomIn: () {
             _zoomBy(-12);
             onStateChange(() {});

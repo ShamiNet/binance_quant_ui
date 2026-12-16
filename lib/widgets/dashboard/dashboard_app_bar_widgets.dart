@@ -3,6 +3,37 @@ import 'package:flutter/material.dart';
 import '../../quant_theme.dart';
 import '../info_explain_box.dart';
 
+class AccountSelectionHeader extends StatelessWidget {
+  final bool mainAccount, loading;
+  final String? balance, error;
+  final ValueChanged<bool> onChanged;
+  const AccountSelectionHeader({super.key, required this.mainAccount,
+    required this.loading, required this.balance, required this.onChanged, this.error});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: QuantTheme.pillBadgeDecoration(mainAccount ? QuantTheme.cyan : QuantTheme.amber),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(height: 27, child: DropdownButton<bool>(
+        value: mainAccount, underline: const SizedBox(), isDense: true,
+        style: const TextStyle(fontSize: 12, color: QuantTheme.textPrimary, fontWeight: FontWeight.w700),
+        icon: const Icon(Icons.swap_horiz, size: 20),
+        items: const [
+          DropdownMenuItem(value: false, child: Text('Testnet • تجريبي')),
+          DropdownMenuItem(value: true, child: Text('الأساسي • قراءة فقط')),
+        ],
+        onChanged: (value) { if (value != null) onChanged(value); },
+      )),
+      const SizedBox(width: 6),
+      Tooltip(message: error ?? 'رصيد USDT المتاح في Spot للحساب المختار، وليس إجمالي قيمة المحفظة.',
+        child: Text(loading ? 'جارٍ قراءة الرصيد…' : balance != null ? '$balance USDT' : error != null ? 'الرصيد غير متاح' : '— USDT',
+          style: QuantTheme.tabularNumberStyle(fontSize: 12, fontWeight: FontWeight.w700,
+            color: error != null ? QuantTheme.crimson : QuantTheme.textPrimary))),
+    ]),
+  );
+}
+
 class ExplainModeSwitch extends StatelessWidget {
   const ExplainModeSwitch({super.key, this.compact = false});
   final bool compact;

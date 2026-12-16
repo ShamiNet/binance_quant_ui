@@ -56,10 +56,8 @@ class InspectionHeaderSignalCard extends StatelessWidget {
 
     return InfoExplainBox(
       title: 'بطاقة القرار والمستويات السعرية (${r.symbol})',
-      benefit:
-          'تلخص القرار اللحظي للنظام مع مستويات الدخول ووقف الخسارة وجني الأرباح المحسوبة بـ ATR.',
-      howToUse:
-          'مرّر الماوس على أي رقم (دخول، SL، TP1، TP2، ثقة AI) لمعرفة دوره في إدارة الصفقة.',
+      benefit: 'تلخص القرار اللحظي للنظام مع مستويات الدخول ووقف الخسارة وجني الأرباح المحسوبة بـ ATR.',
+      howToUse: 'مرّر الماوس على أي رقم (دخول، SL، TP1، TP2، ثقة AI) لمعرفة دوره في إدارة الصفقة.',
       accentColor: sigColor,
       showHelpIcon: true,
       child: Container(
@@ -75,8 +73,10 @@ class InspectionHeaderSignalCard extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              spacing: 16,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,6 +116,13 @@ class InspectionHeaderSignalCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 5),
+                    const Text(
+                      'السعر المرجعي للتحليل',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: QuantTheme.textSecondary,
+                      ),
+                    ),
                     Text(
                       '\$${formatCryptoPrice(r.price)}',
                       textDirection: TextDirection.ltr,
@@ -127,7 +134,6 @@ class InspectionHeaderSignalCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(width: 16),
                 InfoExplainBox(
                   title: 'حالة الإشارة: $sigLabel',
                   benefit: sigBenefit,
@@ -170,10 +176,8 @@ class InspectionHeaderSignalCard extends StatelessWidget {
               children: [
                 InfoExplainBox(
                   title: 'سعر الدخول المقترح (Entry)',
-                  benefit:
-                      'السعر المثالي لفتح الصفقة الفورية بناءً على الإغلاق الحالي.',
-                  howToUse:
-                      'قارنه بالسعر اللحظي لتجنب الدخول بفارق سعري كبير.',
+                  benefit: 'السعر المثالي لفتح الصفقة الفورية بناءً على الإغلاق الحالي.',
+                  howToUse: 'قارنه بالسعر اللحظي لتجنب الدخول بفارق سعري كبير.',
                   accentColor: QuantTheme.cyan,
                   child: _priceChip(
                     'دخول',
@@ -184,10 +188,8 @@ class InspectionHeaderSignalCard extends StatelessWidget {
                 ),
                 InfoExplainBox(
                   title: 'وقف الخسارة الذكي (Stop Loss)',
-                  benefit:
-                      'يحمي رأس مالك من الهبوط المفاجئ ويُحسب ديناميكياً بمعامل التذبذب ATR.',
-                  howToUse:
-                      'يُستخدم لحساب حجم الصفقة تلقائياً، ويرفعه مراقب الصفقات إلى Break-Even عند الربح.',
+                  benefit: 'يحمي رأس مالك من الهبوط المفاجئ ويُحسب ديناميكياً بمعامل التذبذب ATR.',
+                  howToUse: 'يُستخدم لحساب حجم الصفقة تلقائياً، ويرفعه مراقب الصفقات إلى Break-Even عند الربح.',
                   accentColor: QuantTheme.crimson,
                   child: _priceChip(
                     'وقف خسارة SL',
@@ -200,8 +202,7 @@ class InspectionHeaderSignalCard extends StatelessWidget {
                   title: 'الهدف الأول (Take Profit 1)',
                   benefit:
                       'هدف جني الأرباح الأساسي بنسبة عائد إلى مخاطرة مدروسة.',
-                  howToUse:
-                      'عند بلوغ منتصف المسافة إليه يؤمّن النظام نقطة الدخول، وعند لمسه يبيع تلقائياً.',
+                  howToUse: 'عند بلوغ منتصف المسافة إليه يؤمّن النظام نقطة الدخول، وعند لمسه يبيع تلقائياً.',
                   accentColor: QuantTheme.emerald,
                   child: _priceChip(
                     'هدف TP1',
@@ -212,10 +213,8 @@ class InspectionHeaderSignalCard extends StatelessWidget {
                 ),
                 InfoExplainBox(
                   title: 'الهدف الثاني الممتد (Take Profit 2)',
-                  benefit:
-                      'هدف استثماري للموجات الصاعدة القوية المدعومة بإجماع الفريمات.',
-                  howToUse:
-                      'مناسب في حال تفعيل الوقف المتحرك Trailing Stop لملاحقة الصعود.',
+                  benefit: 'هدف استثماري للموجات الصاعدة القوية المدعومة بإجماع الفريمات.',
+                  howToUse: 'مناسب في حال تفعيل الوقف المتحرك Trailing Stop لملاحقة الصعود.',
                   accentColor: QuantTheme.violet,
                   child: _priceChip(
                     'هدف TP2',
@@ -226,10 +225,8 @@ class InspectionHeaderSignalCard extends StatelessWidget {
                 ),
                 InfoExplainBox(
                   title: 'ثقة الذكاء الاصطناعي مقابل العتبة',
-                  benefit:
-                      'تقارن درجة ثقة النموذج الحالية بالحد الأدنى المطلوب لاعتماد الصفقة.',
-                  howToUse:
-                      'إشارات الشراء المعتمدة تكون فيها ثقة AI مساوية أو أعلى من العتبة.',
+                  benefit: 'تقارن درجة ثقة النموذج الحالية بالحد الأدنى المطلوب لاعتماد الصفقة.',
+                  howToUse: 'إشارات الشراء المعتمدة تكون فيها ثقة AI مساوية أو أعلى من العتبة.',
                   accentColor: aiAccent,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -287,12 +284,7 @@ class InspectionHeaderSignalCard extends StatelessWidget {
     );
   }
 
-  Widget _priceChip(
-    String label,
-    double price,
-    Color color,
-    IconData icon,
-  ) {
+  Widget _priceChip(String label, double price, Color color, IconData icon) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
@@ -353,10 +345,8 @@ class InspectionMtfConsensusBar extends StatelessWidget {
 
     return InfoExplainBox(
       title: 'مؤشر إجماع الفريمات المتعددة (Multi-Timeframe Consensus)',
-      benefit:
-          'يحلل اتجاه وزخم العملة عبر 4 أطر زمنية معاً (1m, 15m, 1h, 4h) لتقليل الدخول عكس الاتجاه العام.',
-      howToUse:
-          'إذا كانت النسبة فوق 60% فالاتجاه العام داعم للشراء؛ وإذا كانت تحت 38% فالسوق هابط ويفضل التريث.',
+      benefit: 'يحلل اتجاه وزخم العملة عبر 4 أطر زمنية معاً (1m, 15m, 1h, 4h) لتقليل الدخول عكس الاتجاه العام.',
+      howToUse: 'إذا كانت النسبة فوق 60% فالاتجاه العام داعم للشراء؛ وإذا كانت تحت 38% فالسوق هابط ويفضل التريث.',
       accentColor: barColor,
       showHelpIcon: true,
       child: Container(
@@ -456,8 +446,7 @@ class InspectionMtfConsensusBar extends StatelessWidget {
                 return InfoExplainBox(
                   title: 'حالة فريم $tf ($biasText)',
                   benefit: 'يعرض اتجاه السعر وقيمة RSI على الإطار الزمني $tf.',
-                  howToUse:
-                      'توافق سهم الصعود الأخضر في 1h و 4h مع 15m يعطي أعلى موثوقية.',
+                  howToUse: 'توافق سهم الصعود الأخضر في 1h و 4h مع 15m يعطي أعلى موثوقية.',
                   accentColor: tfColor,
                   child: Container(
                     padding: const EdgeInsets.symmetric(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../quant_theme.dart';
+import 'paper_five_readiness.dart';
 import '../services/quant_api_service.dart';
 
 class PaperTrialPanel extends StatefulWidget {
@@ -124,11 +125,16 @@ class _PaperTrialPanelState extends State<PaperTrialPanel> {
     final position = data?['position'] as Map?;
     final events = data?['events'] as List? ?? [];
     final trades = data?['trades'] as List? ?? [];
+    final settings = data?['settings'] as Map? ?? {};
+    final performance = data?['performance'] as Map?;
+    final quotes = data?['market_quotes'] as Map? ?? {};
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if(data!=null)PaperFiveReadiness(data:data,failed:_error!=null,timeframe:'15m'),
         _card('تجربة 25\$ • محاكاة السوق الفوري', [
           const Text('رصيد افتراضي مستقل • BTC / ETH / SOL • فريم 15 دقيقة'),
+          const Text('مصدر التنفيذ: دفتر أوامر Binance Spot الحقيقي • أموال افتراضية فقط.'),
           const SizedBox(height: 8),
           const Text(
             'صفقة واحدة حتى 10 USDT • مخاطرة مستهدفة حتى 0.25 USDT • حد خسارة يومي 0.75 USDT بتوقيت UTC.',
@@ -136,9 +142,8 @@ class _PaperTrialPanelState extends State<PaperTrialPanel> {
           const Text(
             'الخروج الكامل عند الهدف الأول أو وقف الخسارة. الهدف الثاني للعرض فقط. قد تتجاوز خسارة الوقف التقدير عند القفزات السعرية.',
           ),
-          const Text(
-            'افتراضات المحاكاة: رسوم 0.1% وانزلاق إضافي 0.05% لكل جهة، مع عمق دفتر الأوامر. ليست رسوم حسابك الفعلية.',
-          ),
+          Text('افتراضات كل جهة: رسوم ${_number(settings['fee_pct'], 2)}% وانزلاق إضافي ${_number(settings['slippage_pct'], 2)}%. رسوم تقديرية وليست رسوم حسابك الفعلية.'),
+          const Text('الشراء من عروض البيع، والبيع إلى طلبات الشراء، بمتوسط سعر موزون للحجم عبر مستويات الدفتر؛ ثم يُضاف الانزلاق وتُخصم الرسوم عند الدخول والخروج.'),
           const Text(
             'المتابعة على الخادم كل نصف دقيقة تقريبًا، وقد تفوت حركة بين التحديثات. تنبيهات التطبيق تظهر أثناء فتحه، وTelegram عند تفعيله.',
           ),
@@ -189,26 +194,45 @@ class _PaperTrialPanelState extends State<PaperTrialPanel> {
           ),
           const Text('التداول الحقيقي غير مفعّل في هذه التجربة.'),
         ]),
+        if (performance != null)
+          _card('تقييم المحاكاة بعد تكاليف التنفيذ', [
+            Text('الصفقات المغلقة المحفوظة: ${performance['closed_trades']} • الرابحة: ${performance['wins']}'),
+            Text('الربح المحقق الصافي: ${_number(performance['realized_pnl'])} USDT'),
+            Text('الرسوم الإجمالية: ${_number(performance['fees'])} USDT'),
+            Text('تكلفة الانزلاق الإضافي: ${_number(performance['slippage_cost'], 6)} USDT • أثر عمق الدفتر: ${_number(performance['depth_cost'], 6)} USDT'),
+            Text('التغير في قيمة المحفظة عن 25 USDT: ${_number(performance['equity_change'])} USDT'),
+            const Text('ملخص الصفقات يشمل آخر 75 صفقة محفوظة. الانزلاق وأثر العمق داخل أسعار التنفيذ بالفعل؛ لا يُخصمان مرتين. الصفقات الأقدم قد لا تتضمن تفصيل التكلفة.'),
+          ]),
         if (position != null)
           _card('الصفقة الافتراضية المفتوحة • ${position['symbol']}', [
             _levels(position),
             const SizedBox(height: 10),
             Text('التكلفة مع الرسوم: ${_number(position['cost'])} USDT'),
+            Text('رسوم الدخول: ${_number(position['entry_fee'], 6)} USDT • الانزلاق: ${_number(position['entry_slippage_cost'], 6)} USDT'),
+            Text('سعر العرض المرجعي: ${_number(position['entry_reference_ask'], 8)} • متوسط الدفتر: ${_number(position['entry_book_vwap'], 8)}'),
+            Text('لقطة السوق عند الدخول UTC: ${position['entry_market_at'] ?? 'غير متاحة للصفقة القديمة'}'),
             Text(
               'النتيجة العائمة المقدرة: ${_number(position['unrealized_pnl'])} USDT',
             ),
           ]),
         for (final symbol in const ['BTC/USDT', 'ETH/USDT', 'SOL/USDT'])
           _card(symbol, [
+            if (quotes[symbol] is Map) Text('السوق الحقيقي • طلب ${_number(quotes[symbol]['bid'], 8)} / عرض ${_number(quotes[symbol]['ask'], 8)} • UTC ${quotes[symbol]['at']}'),
             if (candidates[symbol] is Map) ...[
               Text(switch (candidates[symbol]['status']) {
                 'ready' => 'إشارة مكتملة؛ التنفيذ يخضع لفحص التكلفة والمخاطرة',
                 'approaching' => 'اقتراب فرصة محتملة • انتظار التأكيد',
                 'error' => 'تعذر تحديث الزوج',
+                'blocked' => 'الإشارة مكتملة • التنفيذ محظور للسبب الموضح أدناه',
                 _ => 'انتظار فرصة',
               }),
               const SizedBox(height: 10),
               _levels(candidates[symbol] as Map),
+              const SizedBox(height: 8),
+              for (final check in candidates[symbol]['entry_checks'] as List? ?? [])
+                Text('${check['passed'] == true ? '✅' : '⏳'} ${check['label']}: ${check['detail']}'),
+              if (candidates[symbol]['alert_eligible'] == false)
+                const Text('تنبيه الاقتراب مؤجل حتى اجتياز شروط الجودة الأساسية.', style: TextStyle(color: QuantTheme.amber)),
               if (candidates[symbol]['rationale'] != null)
                 Text('${candidates[symbol]['rationale']}'),
               if (candidates[symbol]['block_reason'] != null)
@@ -222,9 +246,14 @@ class _PaperTrialPanelState extends State<PaperTrialPanel> {
         _card('سجل الصفقات الافتراضية', [
           if (trades.isEmpty) const Text('لا توجد صفقات مغلقة بعد.'),
           for (final trade in trades.reversed)
-            Text(
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(
               '${trade['symbol']} • ${trade['reason'] == 'stop_loss' ? 'وقف الخسارة' : 'الهدف الأول'} • الصافي ${_number(trade['pnl'])} USDT • ${trade['closed_at']}',
             ),
+            Text('الدخول ${_number(trade['entry_price'], 8)} • الخروج ${_number(trade['exit_price'], 8)} • الرسوم ${_number(trade['total_fees'], 6)} USDT'),
+            if (trade['cost_breakdown_complete'] == true)
+              Text('تكلفة الانزلاق ${_number(trade['total_slippage_cost'], 6)} USDT • أثر العمق ${_number(trade['total_depth_cost'], 6)} USDT'),
+            const Divider(),
+          ]),
         ]),
         _card('سجل التنبيهات • UTC', [
           if (events.isEmpty) const Text('لا توجد تنبيهات بعد.'),
